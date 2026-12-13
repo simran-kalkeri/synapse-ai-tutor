@@ -33,3 +33,5 @@ synapse_ai_tutor/data/books/
 synapse_ai_tutor/data/progress.json
 synapse_ai_tutor/data/student_memory.json
 synapse_ai_tutor/data/knowledge_graph.json
+synapse_ai_tutor/data/users.json
+synapse_ai_tutor/data/refresh_tokens.json
