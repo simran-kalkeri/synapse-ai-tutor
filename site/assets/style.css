@@ -114,7 +114,6 @@ p { text-wrap: pretty; }
 .lede { font-size: 1.16rem; line-height: 1.6; color: var(--ink-2); margin: 24px 0 30px; max-width: 34em; }
 .lede b { color: var(--ink); font-weight: 700; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; }
-.who { margin: 22px 0 0; color: var(--ink-3); font-size: 0.95rem; }
 
 /* The app window holding the diagnostic */
 .window { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
