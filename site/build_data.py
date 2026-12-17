@@ -72,7 +72,33 @@ for key, title, module, payload in SCENES:
     scenes.append({"key": key, "title": title, "frames": out})
     print(f"{key}: {len(out)} frames")
 
+# --- Explain modes, read from the tutor route without importing FastAPI ----------
+
+import ast  # noqa: E402
+
+tutor_src = (ROOT / "backend/api/v1/tutor.py").read_text(encoding="utf-8")
+modes = next(
+    ast.literal_eval(node.value)
+    for node in ast.walk(ast.parse(tutor_src))
+    if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "EXPLAIN_MODE_PROMPTS"
+)
+
+# --- Size of the knowledge graph, built the way scripts/generate_knowledge_graph.py does
+
+nodes, links = set(), set()  # a DiGraph keeps one edge per ordered pair
+for topic, d in gaps.PREREQUISITE_MAP.items():
+    nodes.add(topic)
+    for pre in d.get("prerequisites", []):
+        nodes.add(pre); links.add((pre, topic))
+    for key in d.get("key_concepts", []):
+        nodes.add(key); links.add((topic, key))
+    for rel in d.get("related_topics", []):
+        nodes.add(rel); links.add((topic, rel)); links.add((rel, topic))
+edges = len(links)
+
 data = {
+    "modes": modes,
+    "graph": {"nodes": len(nodes), "edges": edges},
     "prerequisites": gaps.PREREQUISITE_MAP,
     "weights": assessment.DIFFICULTY_WEIGHTS,
     "maxScore": assessment.MAX_SCORE_PER_TOPIC,
