@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Synapse: an AI tutor that finds your gaps first</title>
+  <meta name="description" content="Synapse is an adaptive AI tutor for machine-learning topics. A 15-question diagnostic finds the prerequisites you are missing, then explanations are pitched at your level and grounded in textbook passages.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f6f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#13201b" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,700;0,7..72,800;1,7..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" translate="no" href="#main" aria-label="Synapse, back to top">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 22 L16 9 L25 20" /><circle cx="7" cy="22" r="4" /><circle cx="16" cy="9" r="4" /><circle cx="25" cy="20" r="4" class="gap" /></svg>
+        Synapse
+      </a>
+      <nav aria-label="Sections">
+        <a href="#diagnostic">The diagnostic</a>
+        <a href="#visual">Visual Engine</a>
+        <a href="#answers">How it answers</a>
+        <a href="#limits">What’s unfinished</a>
+        <a class="gh" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Code on GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="intro page">
+      <div class="body">
+        <h1>Find out what you’re missing before the lesson starts.</h1>
+        <p class="lede">Synapse is an AI tutor for machine-learning topics. A 15-question diagnostic sets your level and flags the prerequisites you’re weak on. Every explanation after that is pitched at your level and built from passages in real textbooks.</p>
+        <p class="credit">Built by Team A2 for Gen AI Hackathon 2026. React and FastAPI, with Groq’s Llama 3.3 70B doing the writing.</p>
+      </div>
+    </section>
+
+    <section id="diagnostic" class="page" aria-labelledby="diag-h">
+      <div class="body">
+        <h2 id="diag-h">The diagnostic, with the app’s own rules</h2>
+        <p>Pick a topic and tick the questions you got right. The page scores the sheet and finds your gaps with the same rules the app uses, taken from its code.</p>
+      </div>
+      <aside class="note" aria-hidden="true">tick the ones you got right, the highlighter does the rest</aside>
+
+      <div class="wide">
+        <div class="topics" role="group" aria-label="Topic" id="topics"></div>
+
+        <div class="desk">
+          <form class="sheet" id="sheet" aria-labelledby="sheet-h">
+            <h3 id="sheet-h">Answer sheet</h3>
+            <div id="rows"></div>
+            <div class="tally">
+              <p id="tally-line" aria-live="polite"></p>
+              <div class="scale" aria-hidden="true">
+                <div class="band b1"><span>Beginner</span></div>
+                <div class="band b2"><span>Intermediate</span></div>
+                <div class="band b3"><span>Advanced</span></div>
+                <div class="pin" id="pin"></div>
+              </div>
+              <p class="scale-ends" aria-hidden="true"><span>0</span><span>30 points</span></p>
+            </div>
+          </form>
+
+          <div class="map" id="map" aria-labelledby="map-h">
+            <h3 id="map-h" class="sr">Prerequisite map</h3>
+            <svg class="wires" id="wires" aria-hidden="true"></svg>
+            <div class="col pre">
+              <p class="col-h">You need first</p>
+              <ul id="pre"></ul>
+            </div>
+            <div class="col mid">
+              <p class="topic" id="topic-name"></p>
+              <p class="related" id="related"></p>
+            </div>
+            <div class="col key">
+              <p class="col-h">You’ll learn</p>
+              <ul id="key"></ul>
+            </div>
+          </div>
+        </div>
+
+        <p class="verdict" id="verdict" aria-live="polite"></p>
+      </div>
+
+      <div class="body after">
+        <p class="small">How the rules work. Easy questions are worth 1 point, medium 2 and hard 3, so the sheet is out of 30. Up to 12 points is Beginner, up to 22 is Intermediate, and above that is Advanced. Mastery is the score as a percentage. Under 50% mastery, every prerequisite of the topic is flagged. From 50% to 74%, the first three are. At 75% or more, none are. Topics you haven’t been tested on never count as gaps.</p>
+      </div>
+    </section>
+
+    <section id="visual" class="page" aria-labelledby="vis-h">
+      <div class="body">
+        <h2 id="vis-h">Concepts drawn one step at a time</h2>
+        <p>Ask about attention, a binary search or a linked list and the Visual Engine replies with a short sequence of frames, each with a caption, and can read the captions aloud. These frames were rendered by the project’s own visualizers.</p>
+      </div>
+      <aside class="note" id="vis-note">the attention weights are random, seeded so they repeat</aside>
+
+      <div class="wide">
+        <div class="player" id="player">
+          <div class="scenes" role="tablist" aria-label="Visualization" id="scenes"></div>
+          <figure class="stage">
+            <div class="frame"><img id="frame" alt="" width="872" height="312" loading="lazy" decoding="async"></div>
+            <figcaption>
+              <p class="step" id="step"></p>
+              <p class="caption" id="caption" aria-live="polite"></p>
+            </figcaption>
+          </figure>
+          <div class="controls">
+            <button type="button" id="prev">Previous step</button>
+            <button type="button" id="play" aria-pressed="false">Play</button>
+            <button type="button" id="next">Next step</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="answers" class="page" aria-labelledby="ans-h">
+      <div class="body">
+        <h2 id="ans-h">How a question gets answered</h2>
+        <p>When you ask the tutor something, the backend runs these steps and streams the answer back as it is written, followed by the sources it used.</p>
+        <ol class="steps">
+          <li><strong>Widen the question with the topic map.</strong> Concepts named in your question are looked up in the map above, and their neighbours are added to the search terms.</li>
+          <li><strong>Search the textbooks.</strong> The textbook PDFs are split into 800-character passages with 150 characters of overlap and embedded with <code>bge-large-en-v1.5</code>. A FAISS index returns the five closest passages.</li>
+          <li><strong>Re-rank.</strong> A second pass reorders those passages by how well they actually answer the question.</li>
+          <li><strong>Write the prompt for you.</strong> The prompt carries your level, your weak and strong topics, your recent mistakes and the explain mode you picked: like I’m five, high school, college, researcher, exam prep or interview prep.</li>
+          <li><strong>Stream it.</strong> Groq’s Llama 3.3 70B writes the answer, sent over server-sent events, with page references to the passages it used. NVIDIA NIM or a local Ollama model can stand in.</li>
+        </ol>
+      </div>
+      <aside class="note" aria-hidden="true">pick “exam” a week before the test</aside>
+    </section>
+
+    <section class="page" aria-labelledby="also-h">
+      <div class="body">
+        <h2 id="also-h">Also in the app</h2>
+        <dl class="also">
+          <div><dt>Notes</dt><dd>Generated study notes for any topic, kept per learner.</dd></div>
+          <div><dt>Roadmaps</dt><dd>A step-by-step path through a topic, with steps you can mark done.</dd></div>
+          <div><dt>Spaced revision</dt><dd>An SM-2 review queue that brings topics back just before you’d forget them.</dd></div>
+          <div><dt>Voice</dt><dd>Ask out loud with Faster-Whisper running locally, and hear answers through gTTS or ElevenLabs.</dd></div>
+          <div><dt>Mentor</dt><dd>A daily brief, learning goals and streaks.</dd></div>
+          <div><dt>Topic map explorer</dt><dd>The prerequisite map as an interactive graph you can walk around.</dd></div>
+          <div><dt>Agent mode</dt><dd>A tutor that plans its own steps: it always searches first, then adds an analogy, a quiz, a summary or a prerequisite check as needed.</dd></div>
+          <div><dt>Answer checks</dt><dd>A light score for how grounded and faithful an answer is to the passages it cites, plus thumbs up and down.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="limits" class="page" aria-labelledby="lim-h">
+      <div class="body">
+        <h2 id="lim-h">What’s unfinished</h2>
+        <ul class="limits">
+          <li>There’s no hosted version. Running it needs a Groq API key and the textbook PDFs, and the first start takes a while to build the search index.</li>
+          <li>The tests only cover logging in.</li>
+          <li>There are two copies of the LLM client and of the retrieval code, one from the original Streamlit version and one from the newer AI core. They still need merging.</li>
+          <li>The PostgreSQL and Redis setup is partly wired, and the background worker for voice, notes and indexing jobs is a stub.</li>
+          <li>The tutor’s provider switch and the whiteboard’s “Ask AI” button aren’t connected yet.</li>
+          <li>The Visual Engine draws six topics. This page shows the three that render cleanly: recursion mislabels its return values, the RAG pipeline’s emoji labels don’t render, and the neural network’s step titles overlap a layer label.</li>
+        </ul>
+        <p class="small">About this page: the topic map and scoring rules are read from the project’s code by <code>site/build_data.py</code>, which also renders the frames above. Nothing on this page calls a language model.</p>
+      </div>
+    </section>
+
+    <section id="run" class="page" aria-labelledby="run-h">
+      <div class="body">
+        <h2 id="run-h">Run it yourself</h2>
+        <p>You need Python 3.12, Node 20 and a Groq API key. Put the key in <code>backend/.env</code>, and copy the textbook PDFs into <code>synapse_ai_tutor/data/books/</code>.</p>
+<pre translate="no"><code>git clone https://github.com/simran-kalkeri/synapse-ai-tutor.git
+cd synapse-ai-tutor
+pip install -r backend/requirements.txt -r synapse_ai_tutor/requirements.txt -r visual_engine/requirements.txt
+cp backend/.env.example backend/.env
+
+cd backend &amp;&amp; uvicorn main:app --port 8000
+cd frontend &amp;&amp; npm install &amp;&amp; npm run dev</code></pre>
+        <p>Then open <code>localhost:5173</code>. On Windows, <code>.\start-dev.ps1</code> starts both. The full setup is in the <a href="https://github.com/simran-kalkeri/synapse-ai-tutor#installation--setup">README</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page foot">
+    <div class="body">
+      <p>Synapse was built by Team A2 for Gen AI Hackathon 2026, under the MIT licence. See the <a href="https://github.com/simran-kalkeri/synapse-ai-tutor">code</a> and its <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">contributors</a>. Page by Simran Kalkeri.</p>
+    </div>
+  </footer>
+
+  <script src="assets/data.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
