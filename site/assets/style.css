@@ -253,10 +253,7 @@ pre.code .c { color: #7d9389; }
 .also dt { font-weight: 700; }
 .also dd { margin: 4px 0 0; color: var(--ink-2); font-size: 0.93rem; line-height: 1.5; }
 
-/* Limits and run */
-.limits { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; }
-.limits li { padding: 16px 20px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); }
-.limits strong { color: var(--ink); display: block; margin-bottom: 2px; }
+/* Run it yourself */
 #run pre.code { margin: 8px 0 20px; }
 
 footer { padding: 40px 0 56px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 0.92rem; }

@@ -33,7 +33,7 @@
       <a href="#ask">Asking a question</a>
       <a href="#visual">Visual Engine</a>
       <a href="#built">How it's built</a>
-      <a href="#limits">Limits</a>
+      <a href="#run">Run it</a>
     </nav>
     <div class="actions">
       <button class="icon-btn" id="theme" type="button" aria-label="Switch to light theme">
@@ -294,20 +294,7 @@ data: {"type": "done"}</pre>
   </div>
 </section>
 
-<section class="block" id="limits">
-  <div class="wrap narrow">
-    <h2>Limits</h2>
-    <ul class="limits">
-      <li><strong>No hosted version.</strong> Running it needs a Groq API key and the textbook PDFs, and the first start spends a while building the search index.</li>
-      <li><strong>PostgreSQL support is partial.</strong> The optional PostgreSQL overlay has models and migrations, but its progress repository is still empty, so assessment results and mastery always live in the JSON files. The Celery worker for background jobs isn’t written yet.</li>
-      <li><strong>Some parts have no tests yet.</strong> The voice, mentor, revision and study-session routes, and the React pages other than the tutor, whiteboard and assessment.</li>
-      <li><strong>Ask AI reads text, not drawings.</strong> The whiteboard sends the tutor what’s written on the board and a count of the shapes, so diagrams need labels to be checked.</li>
-      <li><strong>The Visual Engine is illustrative.</strong> It covers six topics; CNNs, GANs and diffusion models have none yet. Attention and network weights are random, so the frames show how data flows, not what a trained model learned.</li>
-    </ul>
-  </div>
-</section>
-
-<section class="block alt" id="run">
+<section class="block" id="run">
   <div class="wrap narrow">
     <h2>Run it yourself</h2>
     <p class="intro">Needs Python 3.12, Node 20 and a Groq API key in <code translate="no">backend/.env</code>. Copy the textbook PDFs into <code translate="no">synapse_ai_tutor/data/books/</code> first.</p>
