@@ -1,0 +1,14 @@
+# What the backend tests in tests/ need. The model, search index and database are
+# replaced with stand-ins, so none of the heavy runtime packages are required.
+pytest
+fastapi
+httpx
+python-multipart
+pydantic-settings
+python-jose[cryptography]
+requests
+structlog
+numpy
+matplotlib
+pillow
+networkx

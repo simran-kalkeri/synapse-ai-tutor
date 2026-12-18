@@ -1,5 +1,7 @@
 # Synapse AI Tutor — Detailed Progress Report
 
+> **Historical document.** This describes the project as of July 2026, when it ran as a Streamlit app. Since then it moved to FastAPI + React, and the hybrid retriever (BM25, reranker, compressor), the second chunker and the second LLM client (`ai/llm/client.py`, `ai/llm/prompts.py`) were removed: the hybrid path was never reached, and every route now uses one LLM client (`synapse_ai_tutor/backend/llm_client.py`) and one GraphRAG pipeline (`synapse_ai_tutor/backend/rag.py`). See the [README](../README.md) for the current design.
+
 > **Project**: Synapse AI Tutor → Production-Grade AI Learning Platform
 > **Started**: 2026-07-02 02:20 IST
 > **Last Updated**: 2026-07-02 03:13 IST

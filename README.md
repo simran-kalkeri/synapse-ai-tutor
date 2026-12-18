@@ -66,7 +66,7 @@ Built as a team project for **Gen AI Hackathon 2026 (Team A2)**.
 - **Guardrails:** a prompt-injection filter middleware on JSON request bodies, a sliding-window rate limiter on login and registration, and a 4,000-character question cap on the agent route.
 - **Observability:** structlog logging, an `X-Process-Time` header, and a `/health` endpoint that reports RAG and knowledge-graph readiness.
 - **Zero-config storage:** JSON files under `synapse_ai_tutor/data/` by default. A PostgreSQL + Redis overlay with SQLAlchemy models and Alembic migrations is available.
-- **Modern frontend:** React 19 + TypeScript + Vite, Tailwind CSS v4, Zustand, TanStack Query, React Router v7, Framer Motion, D3, Recharts and Fabric.js.
+- **Modern frontend:** React 19 + TypeScript + Vite, Tailwind CSS v4, Zustand, TanStack Query, React Router v7, Framer Motion, D3 and Recharts.
 
 ## Demo / Screenshots
 
@@ -82,7 +82,7 @@ More diagrams: [high-level](synapse_ai_tutor/synapse_architecture_highlevel.png)
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, Zustand, TanStack React Query, React Router v7, Axios + SSE client, Framer Motion, D3, Recharts, Fabric.js, react-markdown, Lucide icons |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, Zustand, TanStack React Query, React Router v7, Axios + SSE client, Framer Motion, D3, Recharts, react-markdown, Lucide icons |
 | **Backend** | FastAPI, Uvicorn, Pydantic v2 / pydantic-settings, python-jose (JWT), bcrypt, structlog, Authlib (Google OAuth) |
 | **ML / AI** | Groq SDK, OpenAI SDK (NVIDIA NIM), Ollama; sentence-transformers (`BAAI/bge-large-en-v1.5`), FAISS, NetworkX, PyMuPDF; Faster-Whisper, gTTS, ElevenLabs (optional); matplotlib + Pillow (Visual Engine) |
 | **Database** | JSON file storage (default); optional PostgreSQL 16 + Redis 7 with SQLAlchemy (async) and Alembic |
@@ -133,7 +133,7 @@ synapse-ai-tutor/
 ### Prerequisites
 
 - **Python 3.12** (the backend Docker image uses `python:3.12-slim`)
-- **Node.js 20+** and npm
+- **Node.js 22.22+ or 24** and npm (Vite builds on 20.19+, but the frontend tests' jsdom needs 22.22+)
 - **ffmpeg** (for voice features; `imageio-ffmpeg` bundles a binary as a fallback)
 - A **Groq API key** for live LLM responses ([console.groq.com](https://console.groq.com))
 
@@ -344,6 +344,8 @@ GET /health
 
 ## Testing
 
+Both suites run on every push and pull request (`.github/workflows/tests.yml`).
+
 Backend tests live in `tests/`. They need no database, API key or search index; the model and the search index are replaced with scripted stand-ins. They cover:
 
 - token streaming (each piece reaches the client before the model finishes), provider choice and fallback, and model routing by question type
@@ -354,7 +356,7 @@ Backend tests live in `tests/`. They need no database, API key or search index; 
 - the Visual Engine's frames
 
 ```bash
-pip install pytest fastapi httpx python-multipart pydantic-settings "python-jose[cryptography]" requests structlog numpy matplotlib pillow networkx
+pip install -r tests/requirements.txt
 pytest tests
 ```
 
