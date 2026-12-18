@@ -229,8 +229,8 @@ pre.code .c { color: #7d9389; }
 .scenes button:hover { color: var(--ink); border-color: var(--ink-3); }
 .scenes button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .stage { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 28px; align-items: stretch; }
-.frame { background: #f9fafb; border-radius: 18px; padding: 18px; aspect-ratio: 16 / 9; display: grid; place-items: center; border: 1px solid var(--line); box-shadow: var(--shadow); }
-.frame img { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+.frame { position: relative; background: #f9fafb; border-radius: 18px; aspect-ratio: 16 / 9; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.frame img { position: absolute; inset: 18px; width: calc(100% - 36px); height: calc(100% - 36px); object-fit: contain; display: block; }
 .side { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; }
 .step { margin: 0 0 12px; font: 500 0.82rem var(--mono); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .caption { margin: 0; white-space: pre-line; font-size: 1.02rem; line-height: 1.55; flex: 1; }

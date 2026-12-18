@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=2">
+<link rel="stylesheet" href="assets/style.css?v=4">
 <script>
   (function () {
     var t = localStorage.getItem("synapse-theme");
@@ -223,7 +223,7 @@ data: {"type": "done"}</pre>
 <section class="block" id="visual">
   <div class="wrap">
     <h2>Concepts drawn one step at a time</h2>
-    <p class="intro">Ask the Visual Engine about attention, a binary search or a linked list and it returns a sequence of frames with captions, which it can also read aloud. These frames were rendered by the project’s own visualizers.</p>
+    <p class="intro">Ask the Visual Engine about attention, a neural network, RAG, recursion, binary search or linked lists and it returns a sequence of frames with captions, which it can also read aloud. These frames were rendered by the project’s own visualizers.</p>
     <div class="player" id="player">
       <div class="scenes" role="tablist" aria-label="Visualization" id="scenes"></div>
       <div class="stage">
@@ -293,12 +293,12 @@ data: {"type": "done"}</pre>
     <h2>Limits</h2>
     <ul class="limits">
       <li><strong>No hosted version.</strong> Running it needs a Groq API key and the textbook PDFs, and the first start spends a while building the search index.</li>
-      <li><strong>Diagnostic results aren’t kept by default.</strong> The React app’s submit route only saves results through the PostgreSQL repository, which is still a stub. With the default JSON storage the score is shown once, but the dashboard, profile and mastery stay empty.</li>
-      <li><strong>The tutor route errors once the index is built.</strong> <code translate="no">graph_rag_search</code> returns a dictionary, and the route passes it on where a list of passages is expected, so every answer comes back as an error message. Before the index exists, it answers without sources.</li>
       <li><strong>The answer streams after it’s written.</strong> The whole response is generated first and then sent in six-word pieces, so the first words take as long as the last.</li>
-      <li><strong>Thin tests.</strong> The test suite covers logging in only.</li>
-      <li><strong>Two of everything in places.</strong> There are two LLM clients and two retrieval pipelines, one from the original Streamlit version and one from the newer AI core.</li>
-      <li><strong>Visual Engine.</strong> It draws six topics. This page shows the three that render cleanly: recursion pairs its return values wrongly, and the RAG and neural-network frames have label glitches.</li>
+      <li><strong>PostgreSQL support is partial.</strong> The optional PostgreSQL overlay has models and migrations, but its progress repository is still empty, so assessment results and mastery always live in the JSON files. The Celery worker for background jobs isn’t written yet.</li>
+      <li><strong>Tests cover the core paths only.</strong> They check logging in, saving an assessment, handing GraphRAG passages to the model, and the Visual Engine’s frames. The React app and most other routes have no tests.</li>
+      <li><strong>Two of everything in places.</strong> There are two LLM clients and two retrieval pipelines, one from the original Streamlit version and one from the newer AI core. The agent mode uses plain search, not GraphRAG.</li>
+      <li><strong>A few controls aren’t wired up.</strong> The tutor’s model-provider toggle and the whiteboard’s “Ask AI” button don’t do anything yet.</li>
+      <li><strong>The Visual Engine is illustrative.</strong> It covers six topics; CNNs, GANs and diffusion models have none yet. Attention and network weights are random, so the frames show how data flows, not what a trained model learned.</li>
     </ul>
   </div>
 </section>
@@ -328,7 +328,7 @@ cd frontend &amp;&amp; npm install &amp;&amp; npm run dev  <span class="c"># htt
   </div>
 </footer>
 
-<script src="assets/data.js?v=2"></script>
-<script src="assets/app.js?v=2"></script>
+<script src="assets/data.js?v=4"></script>
+<script src="assets/app.js?v=4"></script>
 </body>
 </html>

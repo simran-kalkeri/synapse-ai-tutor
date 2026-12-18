@@ -252,6 +252,9 @@
 
   const ASIDES = {
     transformer: 'attention weights here are random, seeded so they repeat',
+    neural_network: 'the weights are random too: it shows the flow, not a trained model',
+    rag_pipeline: 'the scatter is a 2-D sketch of a 1024-D space',
+    recursion: 'the deepest call returns first',
     binary_search: 'the search space halves every step',
     linked_list: 'three pointers do all the work',
   };

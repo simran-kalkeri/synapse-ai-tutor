@@ -256,7 +256,7 @@ window.SYNAPSE = {
  "scenes": [
   {
    "key": "transformer",
-   "title": "Self-attention",
+   "title": "Attention",
    "frames": [
     {
      "src": "frames/transformer-00.webp",
@@ -339,6 +339,168 @@ window.SYNAPSE = {
    ]
   },
   {
+   "key": "neural_network",
+   "title": "Forward pass",
+   "frames": [
+    {
+     "src": "frames/neural_network-00.webp",
+     "w": 820,
+     "h": 584,
+     "caption": "Network: 3 → 5 → 4 → 2\nWe'll animate forward propagation layer by layer."
+    },
+    {
+     "src": "frames/neural_network-01.webp",
+     "w": 820,
+     "h": 584,
+     "caption": "Input Layer:\nx₁ = 0.35\nx₂ = 0.85\nx₃ = 0.61"
+    },
+    {
+     "src": "frames/neural_network-02.webp",
+     "w": 820,
+     "h": 584,
+     "caption": "Hidden 1 activated\nValues: [0.57, 0.16, 0.50, 0.15, 0.31]\nReLU(z) = max(0, z)"
+    },
+    {
+     "src": "frames/neural_network-03.webp",
+     "w": 820,
+     "h": 584,
+     "caption": "Hidden 2 activated\nValues: [0.25, 0.20, 0.18, 0.23]\nReLU(z) = max(0, z)"
+    },
+    {
+     "src": "frames/neural_network-04.webp",
+     "w": 820,
+     "h": 584,
+     "caption": "Output activated\nValues: [0.11, 0.15]\nReLU(z) = max(0, z)"
+    },
+    {
+     "src": "frames/neural_network-05.webp",
+     "w": 820,
+     "h": 584,
+     "caption": "Softmax Output:\nClass 0: 49.0%\nClass 1: 51.0%\nPrediction: Class 1"
+    }
+   ]
+  },
+  {
+   "key": "rag_pipeline",
+   "title": "RAG",
+   "frames": [
+    {
+     "src": "frames/rag_pipeline-00.webp",
+     "w": 950,
+     "h": 312,
+     "caption": "Step 1: User Query\n'What is retrieval-augmented generation?'"
+    },
+    {
+     "src": "frames/rag_pipeline-01.webp",
+     "w": 950,
+     "h": 332,
+     "caption": "Step 2: Embedding Model\nQuery text → dense vector (Synapse uses bge-large-en-v1.5, 1024 dims)\nCaptures semantic meaning numerically."
+    },
+    {
+     "src": "frames/rag_pipeline-02.webp",
+     "w": 590,
+     "h": 490,
+     "caption": "Step 3: Vector Search\nThe docs whose embeddings sit closest to the query are retrieved.\n=query  =top-K retrieved docs (2-D sketch of a 1024-D space)"
+    },
+    {
+     "src": "frames/rag_pipeline-03.webp",
+     "w": 950,
+     "h": 332,
+     "caption": "Step 4: Top-K Retrieved\nDoc 1: RAG combines retrieval with language model generation....\nDoc 2: Vector databases store embeddings for semantic search....\nDoc 3: LLMs use retrieved context to ground their responses...."
+    },
+    {
+     "src": "frames/rag_pipeline-04.webp",
+     "w": 717,
+     "h": 466,
+     "caption": "Step 5: Prompt Assembly\n[System] + [Context] + [Query] → LLM input"
+    },
+    {
+     "src": "frames/rag_pipeline-05.webp",
+     "w": 950,
+     "h": 312,
+     "caption": "Step 6: LLM Generation\nLLM reads context + query and generates a grounded response."
+    },
+    {
+     "src": "frames/rag_pipeline-06.webp",
+     "w": 717,
+     "h": 466,
+     "caption": "Step 7: Final Answer\n'RAG retrieves relevant documents and feeds them to an LLM to generate grounded answers.'\nGrounded in the retrieved docs, so each claim can be checked against a source."
+    },
+    {
+     "src": "frames/rag_pipeline-07.webp",
+     "w": 950,
+     "h": 312,
+     "caption": "RAG Complete!\nQuery → Embed → Search → Retrieve → Augment → Generate\nGrounds LLMs in real, up-to-date knowledge."
+    }
+   ]
+  },
+  {
+   "key": "recursion",
+   "title": "Recursion",
+   "frames": [
+    {
+     "src": "frames/recursion-00.webp",
+     "w": 484,
+     "h": 350,
+     "caption": "factorial(4) pushed to call stack   depth=1"
+    },
+    {
+     "src": "frames/recursion-01.webp",
+     "w": 484,
+     "h": 350,
+     "caption": "factorial(3) pushed to call stack   depth=2"
+    },
+    {
+     "src": "frames/recursion-02.webp",
+     "w": 484,
+     "h": 350,
+     "caption": "factorial(2) pushed to call stack   depth=3"
+    },
+    {
+     "src": "frames/recursion-03.webp",
+     "w": 484,
+     "h": 381,
+     "caption": "factorial(1) pushed to call stack   depth=4"
+    },
+    {
+     "src": "frames/recursion-04.webp",
+     "w": 484,
+     "h": 446,
+     "caption": "factorial(0) pushed to call stack   depth=5"
+    },
+    {
+     "src": "frames/recursion-05.webp",
+     "w": 484,
+     "h": 446,
+     "caption": "factorial(0) = 1 (base case) returned"
+    },
+    {
+     "src": "frames/recursion-06.webp",
+     "w": 484,
+     "h": 446,
+     "caption": "factorial(1) = 1 × factorial(0) = 1 × 1 = 1 returned"
+    },
+    {
+     "src": "frames/recursion-07.webp",
+     "w": 484,
+     "h": 446,
+     "caption": "factorial(2) = 2 × factorial(1) = 2 × 1 = 2 returned"
+    },
+    {
+     "src": "frames/recursion-08.webp",
+     "w": 484,
+     "h": 446,
+     "caption": "factorial(3) = 3 × factorial(2) = 3 × 2 = 6 returned"
+    },
+    {
+     "src": "frames/recursion-09.webp",
+     "w": 484,
+     "h": 446,
+     "caption": "factorial(4) = 4 × factorial(3) = 4 × 6 = 24 returned"
+    }
+   ]
+  },
+  {
    "key": "binary_search",
    "title": "Binary search",
    "frames": [
@@ -376,7 +538,7 @@ window.SYNAPSE = {
   },
   {
    "key": "linked_list",
-   "title": "Reversing a linked list",
+   "title": "Linked list",
    "frames": [
     {
      "src": "frames/linked_list-00.webp",

@@ -35,12 +35,17 @@ levels = [assessment.get_level_from_raw(s) for s in range(assessment.MAX_SCORE_P
 # --- Visual Engine frames --------------------------------------------------------
 
 sys.path.insert(0, str(ROOT / "visual_engine"))
-from visualizers import binary_search, linked_list, transformer  # noqa: E402
+from visualizers import (  # noqa: E402
+    binary_search, linked_list, neural_network, rag_pipeline, recursion, transformer,
+)
 
 SCENES = [
-    ("transformer", "Self-attention", transformer, {}),
+    ("transformer", "Attention", transformer, {}),
+    ("neural_network", "Forward pass", neural_network, {}),
+    ("rag_pipeline", "RAG", rag_pipeline, {}),
+    ("recursion", "Recursion", recursion, {"operation": "factorial", "n": 4}),
     ("binary_search", "Binary search", binary_search, {}),
-    ("linked_list", "Reversing a linked list", linked_list, {"nodes": [1, 2, 3, 4]}),
+    ("linked_list", "Linked list", linked_list, {"nodes": [1, 2, 3, 4]}),
 ]
 
 # Emoji and pictographs only; maths symbols such as √ and ᵀ stay.
