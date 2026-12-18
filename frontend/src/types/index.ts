@@ -35,6 +35,21 @@ export interface SourceItem {
   text: string
 }
 
+/** A model provider the backend can use, from GET /api/v1/tutor/providers. */
+export interface ProviderInfo {
+  id: 'groq' | 'nvidia' | 'ollama'
+  label: string
+  available: boolean
+}
+
+/** Which model answered, from the stream's metadata event. */
+export interface AnswerMeta {
+  requested_provider?: string | null
+  provider?: string | null
+  model?: string | null
+  fallback_used?: boolean
+}
+
 export interface TutorStreamEvent {
   type: 'chunk' | 'sources' | 'metadata' | 'done' | 'error'
   content?: string

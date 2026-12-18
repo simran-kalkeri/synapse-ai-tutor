@@ -9,11 +9,12 @@ import {
 
 import ReactMarkdown from 'react-markdown'
 import toast from 'react-hot-toast'
+import { useQuery } from '@tanstack/react-query'
 import { streamSSE } from '@/lib/sse'
 import { useUIStore } from '@/store/uiStore'
 import api from '@/lib/api'
-import { voiceApi, ragApi } from '@/lib/api'
-import type { SourceItem } from '@/types'
+import { voiceApi, ragApi, tutorApi } from '@/lib/api'
+import type { SourceItem, ProviderInfo, AnswerMeta } from '@/types'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Message {
@@ -22,6 +23,7 @@ interface Message {
   content: string
   sources?: SourceItem[]
   streaming?: boolean
+  meta?: AnswerMeta
 }
 
 type ExplainMode = 'eli5' | 'highschool' | 'college' | 'researcher' | 'exam' | 'interview'
@@ -184,8 +186,23 @@ function RatingButtons({ msgId, topic }: { msgId: string; topic: string }) {
   )
 }
 
+// ── Which model answered ────────────────────────────────────────────────────────
+function providerLabel(id: string | null | undefined, providers: ProviderInfo[]): string {
+  return providers.find(p => p.id === id)?.label ?? id ?? ''
+}
+
+function answeredBy(meta: AnswerMeta, providers: ProviderInfo[]): string | null {
+  if (meta.fallback_used) return 'No model was reachable, so this answer shows textbook passages instead.'
+  if (!meta.provider) return null
+  const used = providerLabel(meta.provider, providers)
+  if (meta.requested_provider && meta.requested_provider !== meta.provider) {
+    return `Answered by ${used}. ${providerLabel(meta.requested_provider, providers)} didn't respond, so Synapse switched.`
+  }
+  return `Answered by ${used}`
+}
+
 // ── Assistant message ──────────────────────────────────────────────────────────
-function AssistantMessage({ msg, topic }: { msg: Message; topic: string }) {
+function AssistantMessage({ msg, topic, providers }: { msg: Message; topic: string; providers: ProviderInfo[] }) {
   const [activeTab, setActiveTab] = useState('explanation')
   const tabContent = parseSection(msg.content, activeTab)
 
@@ -243,6 +260,13 @@ function AssistantMessage({ msg, topic }: { msg: Message; topic: string }) {
           <SourcesPanel sources={msg.sources} />
         )}
 
+        {/* Which model answered */}
+        {!msg.streaming && msg.meta && answeredBy(msg.meta, providers) && (
+          <div title={msg.meta.model ?? undefined} style={{ marginTop: 10, fontSize: 12, color: 'var(--text-muted)' }}>
+            {answeredBy(msg.meta, providers)}
+          </div>
+        )}
+
         {/* Rating */}
         {!msg.streaming && (
           <RatingButtons msgId={msg.id} topic={topic} />
@@ -291,11 +315,63 @@ function ExplainModeSelector({
   )
 }
 
+// ── Model picker ───────────────────────────────────────────────────────────────
+function ModelPicker({
+  providers, selected, onChange,
+}: {
+  providers: ProviderInfo[]
+  selected: string
+  onChange: (id: string) => void
+}) {
+  if (providers.length === 0) return null
+  return (
+    <div role="group" aria-label="Model" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
+      <span style={{ color: 'var(--text-secondary)', fontSize: 12, fontWeight: 500, marginRight: 4, flexShrink: 0 }}>
+        Model:
+      </span>
+      {providers.map(p => {
+        const active = selected === p.id
+        return (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onChange(p.id)}
+            disabled={!p.available}
+            aria-pressed={active}
+            title={p.available ? `Answer with ${p.label}` : `${p.label} isn't set up on this server`}
+            style={{
+              padding: '4px 12px', borderRadius: 99, fontSize: 12, fontWeight: 500,
+              cursor: p.available ? 'pointer' : 'not-allowed', opacity: p.available ? 1 : 0.45,
+              border: '1px solid', borderColor: active ? 'var(--primary)' : 'var(--border-subtle)',
+              background: active ? 'var(--primary-subtle)' : 'var(--bg-elevated)',
+              color: active ? 'var(--primary)' : 'var(--text-secondary)',
+              transition: 'all 0.15s',
+            }}
+          >
+            {p.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 // ── Main TutorPage ─────────────────────────────────────────────────────────────
 export default function TutorPage() {
-  const { currentTopic, selectedLevel } = useUIStore()
+  const { currentTopic, selectedLevel, provider, setProvider } = useUIStore()
   const topic = currentTopic || 'Neural Networks'
   const level = selectedLevel  || 'Intermediate'
+
+  // Model providers the server can use; a saved choice that is no longer set up falls back to the default
+  const { data: providerData } = useQuery({
+    queryKey: ['tutor-providers'],
+    queryFn: () => tutorApi.providers().then(r => r.data),
+    staleTime: 5 * 60_000,
+  })
+  const providers = providerData?.providers ?? []
+  const activeProvider = providers.some(p => p.id === provider && p.available)
+    ? provider
+    : (providerData?.default ?? '')
 
   const [messages, setMessages]       = useState<Message[]>([
     {
@@ -314,6 +390,8 @@ export default function TutorPage() {
   const inputRef                      = useRef(input)
   const topicRef                      = useRef(topic)
   const explainModeRef                = useRef(explainMode)
+  const providerRef                   = useRef(activeProvider)
+  const levelRef                      = useRef(level)
   const voiceModeRef                  = useRef(voiceMode)
   const [uploading, setUploading]     = useState(false)
   const fileInputRef                  = useRef<HTMLInputElement>(null)
@@ -403,6 +481,8 @@ export default function TutorPage() {
   useEffect(() => { inputRef.current = input }, [input])
   useEffect(() => { topicRef.current = topic }, [topic])
   useEffect(() => { explainModeRef.current = explainMode }, [explainMode])
+  useEffect(() => { providerRef.current = activeProvider }, [activeProvider])
+  useEffect(() => { levelRef.current = level }, [level])
   useEffect(() => { voiceModeRef.current = voiceMode }, [voiceMode])
 
   useEffect(() => {
@@ -424,6 +504,7 @@ export default function TutorPage() {
 
     let accumulated = ''
     let sources: SourceItem[] = []
+    let meta: AnswerMeta | undefined
 
     const modeMap: Record<string, string> = {
       highschool: 'high_school',
@@ -434,14 +515,17 @@ export default function TutorPage() {
       question,
       topic: topicRef.current,
       explain_mode: backendMode,
+      level: levelRef.current,
+      ...(providerRef.current ? { provider: providerRef.current } : {}),
     }, {
       onChunk: (text) => {
         accumulated += text
         setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, content: accumulated } : m))
       },
       onSources: (srcs) => { sources = srcs as SourceItem[] },
+      onMetadata: (m) => { meta = m as AnswerMeta },
       onDone: () => {
-        setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, streaming: false, sources } : m))
+        setMessages(prev => prev.map(m => m.id === assistantId ? { ...m, streaming: false, sources, meta } : m))
         setStreaming(false)
         if (voiceModeRef.current && accumulated) speakText(accumulated)
       },
@@ -490,7 +574,9 @@ export default function TutorPage() {
         </div>
         <div>
           <div style={{ fontWeight: 600, fontSize: 16, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>AI Tutor — {topic}</div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{level} · Auto-routed & RAG enabled</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            {level} · {providerLabel(activeProvider, providers) || 'Model'} · GraphRAG
+          </div>
         </div>
       </div>
 
@@ -517,7 +603,7 @@ export default function TutorPage() {
                     {msg.content}
                   </div>
                 ) : (
-                  <AssistantMessage msg={msg} topic={topic} />
+                  <AssistantMessage msg={msg} topic={topic} providers={providers} />
                 )}
               </motion.div>
             ))}
@@ -537,6 +623,7 @@ export default function TutorPage() {
           
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <ExplainModeSelector mode={explainMode} onChange={setExplainMode} />
+            <ModelPicker providers={providers} selected={activeProvider} onChange={setProvider} />
 
             <button
               onClick={() => setVoiceMode(v => !v)}

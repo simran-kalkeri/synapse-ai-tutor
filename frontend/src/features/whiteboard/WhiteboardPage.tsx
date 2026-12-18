@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import {
   Pen, Square, Circle as CircleIcon, Type, Eraser, Trash2,
-  Download, Undo2, MousePointer,
+  Download, Undo2, MousePointer, Sparkles,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import BoardAssistant, { type BoardShapes } from './BoardAssistant'
 
 interface Point { x: number; y: number }
 
@@ -87,6 +88,19 @@ export default function WhiteboardPage() {
 
   const elementsRef = useRef(elements)
   elementsRef.current = elements
+
+  // What the Ask AI panel sends: text notes in reading order, and how many shapes it can't see
+  const [showAssistant, setShowAssistant] = useState(false)
+  const boardNotes = useMemo(() => elements
+    .filter(el => el.type === 'text' && el.text?.trim())
+    .sort((a, b) => (Math.abs((a.y ?? 0) - (b.y ?? 0)) > 20 ? (a.y ?? 0) - (b.y ?? 0) : (a.x ?? 0) - (b.x ?? 0)))
+    .map(el => el.text!.trim()),
+  [elements])
+  const boardShapes = useMemo<BoardShapes>(() => ({
+    path: elements.filter(el => el.type === 'path').length,
+    rect: elements.filter(el => el.type === 'rect').length,
+    circle: elements.filter(el => el.type === 'circle').length,
+  }), [elements])
 
   const drawCanvas = useCallback(() => {
     const canvas = canvasRef.current
@@ -205,6 +219,9 @@ export default function WhiteboardPage() {
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [setCanvasSize])
+
+  // The canvas loses width when the Ask AI panel opens, so resize it to match
+  useEffect(() => { setCanvasSize() }, [showAssistant, setCanvasSize])
 
   const getPos = (e: React.MouseEvent | MouseEvent | React.TouchEvent | TouchEvent): Point => {
     const canvas = canvasRef.current
@@ -427,7 +444,11 @@ export default function WhiteboardPage() {
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 500 }}>
             <Download size={16} /> Save
           </motion.button>
-          {/* Ask AI button removed — no backend endpoint available */}
+          <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => setShowAssistant(v => !v)}
+            aria-pressed={showAssistant}
+            style={{ background: showAssistant ? 'var(--primary)' : 'var(--primary-subtle)', border: '1px solid var(--primary)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer', color: showAssistant ? '#fff' : 'var(--primary)', display: 'flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 600 }}>
+            <Sparkles size={16} /> Ask AI
+          </motion.button>
           <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={clearCanvas}
             style={{ background: 'var(--danger-subtle)', border: '1px solid var(--danger-subtle)', borderRadius: 10, padding: '8px 14px', cursor: 'pointer', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 500 }}>
             <Trash2 size={16} /> Clear
@@ -435,7 +456,8 @@ export default function WhiteboardPage() {
         </div>
       </div>
 
-      <div ref={containerRef} style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+      <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+      <div ref={containerRef} style={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden' }}>
         <div style={{
           position: 'absolute', inset: 0, opacity: 0.4,
           backgroundImage: 'radial-gradient(var(--border-subtle) 1px, transparent 1px)',
@@ -518,8 +540,10 @@ export default function WhiteboardPage() {
           Draw · Select to move · Text tool: click then type · Undo to remove
         </div>
       </div>
-
-      {/* AI panel removed — no backend endpoint available */}
+      {showAssistant && (
+        <BoardAssistant notes={boardNotes} shapes={boardShapes} onClose={() => setShowAssistant(false)} />
+      )}
+      </div>
     </div>
   )
 }

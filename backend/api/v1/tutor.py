@@ -5,12 +5,13 @@ POST /api/v1/tutor/explain  →  text/event-stream
 from __future__ import annotations
 
 import asyncio
-import json
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Optional
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
+from api.v1.streaming import iterate_in_thread, load_learner_context, retrieve_passages, sse
 from dependencies import get_username, get_rag_pipeline
 from schemas import TutorRequest
 
@@ -64,118 +65,74 @@ async def _stream_tutor_response(
     explain_mode: str = "college",
     provider: str | None = None,
 ) -> AsyncGenerator[str, None]:
-    """Async generator that yields SSE-formatted events."""
+    """Yield SSE events, sending each piece of the answer as the model writes it."""
+    loop = asyncio.get_running_loop()
 
+    def _prepare():
+        return (load_learner_context(username, topic),
+                retrieve_passages(rag_pipeline, question, topic, k=5))
 
-    def _run_llm():
-        """Blocking LLM call — runs in thread executor."""
-        try:
-            # Load student context
-            try:
-                from backend.student_memory import generate_student_summary, get_recent_messages  # type: ignore
-                summary = generate_student_summary(username)
-                weak_topics    = summary.get("weak_topics", [])
-                strong_topics  = summary.get("strong_topics", [])
-                recent_mistakes = summary.get("recent_mistakes", [])
-                # get_recent_messages returns the rolling conversation window for this topic
-                recent_context = get_recent_messages(username, topic) or []
-            except Exception:
-                weak_topics, strong_topics, recent_mistakes, recent_context = [], [], [], []
+    learner, chunks = await loop.run_in_executor(None, _prepare)
+    level = learner["level"] or level
+    mode_instruction = EXPLAIN_MODE_PROMPTS.get(explain_mode, EXPLAIN_MODE_PROMPTS["college"])
+    used: dict = {}
 
-            # Load knowledge gaps
-            try:
-                from backend.progress_tracker import load_user_profile  # type: ignore
-                profile = load_user_profile(username)
-                topic_data = profile.get(topic, {})
-                gaps = topic_data.get("knowledge_gaps", [])
-                mastery = topic_data.get("mastery", 0)
-            except Exception:
-                gaps, mastery = [], 0
+    from backend.llm_client import stream_tutoring_response, tutoring_sources  # type: ignore
 
-            # RAG retrieval
-            chunks = []
-            if rag_pipeline and rag_pipeline.is_ready:
-                try:
-                    # graph_rag_search returns a dict; the passages are under "chunks"
-                    chunks = rag_pipeline.graph_rag_search(question, topic, k=5).get("chunks", [])
-                    if not chunks:
-                        chunks = rag_pipeline.search(question, k=5)
-                except Exception:
-                    try:
-                        chunks = rag_pipeline.search(question, k=5)
-                    except Exception:
-                        pass
+    def _answer():
+        return stream_tutoring_response(
+            topic=topic,
+            level=level,
+            knowledge_gaps=learner["gaps"],
+            retrieved_chunks=chunks,
+            student_question=question,
+            mastery=learner["mastery"],
+            model=model,
+            provider=provider,
+            extra_system_instruction=mode_instruction,
+            weak_topics=learner["weak_topics"],
+            strong_topics=learner["strong_topics"],
+            recent_mistakes=learner["recent_mistakes"],
+            recent_context=learner["recent_context"],
+            used=used,
+        )
 
-            # Resolve explain mode instruction
-            mode_instruction = EXPLAIN_MODE_PROMPTS.get(explain_mode, EXPLAIN_MODE_PROMPTS["college"])
+    full: list[str] = []
+    try:
+        async for piece in iterate_in_thread(_answer):
+            full.append(piece)
+            yield sse({"type": "chunk", "content": piece})
+    except Exception as exc:
+        note = f"\n\n*The answer stopped early: {exc}*"
+        full.append(note)
+        yield sse({"type": "chunk", "content": note})
 
-            # LLM call
-            from backend.llm_client import generate_tutoring_response  # type: ignore
-            result = generate_tutoring_response(
-                topic=topic,
-                level=level,
-                knowledge_gaps=gaps,
-                retrieved_chunks=chunks,
-                student_question=question,
-                mastery=mastery,
-                model=model,
-                provider=provider,
-                weak_topics=weak_topics,
-                strong_topics=strong_topics,
-                recent_mistakes=recent_mistakes,
-                recent_context=recent_context,
-                extra_system_instruction=mode_instruction,
-            )
-            return result, chunks
-        except Exception as e:
-            return {"full_response": f"Error generating response: {e}", "sources": []}, []
-
-    # Run blocking call in thread pool
-    loop = asyncio.get_event_loop()
-    result, chunks = await loop.run_in_executor(None, _run_llm)
-
-    full_response: str = result.get("full_response", "")
-    sources = result.get("sources", [])
-
-    # Stream the full response in chunks for real-time feel
-    words = full_response.split(" ")
-    batch = []
-    for i, word in enumerate(words):
-        batch.append(word)
-        if len(batch) >= 6 or i == len(words) - 1:
-            chunk_text = " ".join(batch) + (" " if i < len(words) - 1 else "")
-            event = json.dumps({"type": "chunk", "content": chunk_text})
-            yield f"data: {event}\n\n"
-            batch = []
-            await asyncio.sleep(0.01)
-
-    # Send sources
+    sources = tutoring_sources(chunks)
     if sources:
-        src_list = [{"source": s.get("source", ""), "page": s.get("page", 0), "text": s.get("text", "")[:200]} for s in sources[:5]]
-        event = json.dumps({"type": "sources", "sources": src_list})
-        yield f"data: {event}\n\n"
+        yield sse({"type": "sources", "sources": [
+            {"source": s["source"], "page": s["page"], "text": s["text"][:200]} for s in sources
+        ]})
 
-    # Send metadata
-    meta = {
-        "llm_available": result.get("llm_available", True),
-        "fallback_used": result.get("fallback_used", False),
+    yield sse({"type": "metadata", "metadata": {
+        "llm_available": not used.get("fallback_used", False),
+        "fallback_used": used.get("fallback_used", False),
         "topic": topic,
         "level": level,
-        "provider": provider or "groq",
-        "model": model or ("nvidia/nemotron-3-ultra-550b-a55b" if provider == "nvidia" else "llama-3.3-70b-versatile"),
-    }
-    yield f"data: {json.dumps({'type': 'metadata', 'metadata': meta})}\n\n"
+        "requested_provider": provider,
+        "provider": used.get("provider"),
+        "model": used.get("model"),
+    }})
+    yield sse({"type": "done"})
 
-    # Done signal
-    yield f"data: {json.dumps({'type': 'done'})}\n\n"
+    def _remember():
+        try:
+            from backend.student_memory import add_message  # type: ignore
+            add_message(username, topic, "user", question)
+            add_message(username, topic, "assistant", "".join(full)[:8000])
+        except Exception:
+            pass
 
-    # Save to memory (full response, up to 8k chars)
-    try:
-        from backend.student_memory import add_message  # type: ignore
-        add_message(username, topic, "user", question)
-        add_message(username, topic, "assistant", full_response[:8000])
-    except Exception:
-        pass
+    await loop.run_in_executor(None, _remember)
 
 
 @router.post("/explain", summary="Stream adaptive tutoring response (SSE)")
@@ -228,3 +185,76 @@ async def select_topic(
         from fastapi import HTTPException
         raise HTTPException(status_code=400, detail=f"Unknown topic: {topic}")
     return {"message": f"Topic set to '{topic}'", "topic": topic}
+
+
+@router.get("/providers", summary="Model providers this server can use")
+async def get_providers():
+    """List the model providers and whether each is configured, for the tutor's model picker."""
+    from backend.llm_client import _provider_order, available_providers  # type: ignore
+    return {"providers": available_providers(), "default": _provider_order(None)[0]}
+
+
+# ── Whiteboard: ask about what's on the board ───────────────────────────────────
+
+class BoardRequest(BaseModel):
+    topic: str = "General"
+    question: str = Field("", max_length=2000)
+    notes: list[str] = Field(default_factory=list, max_length=60)
+    shapes: dict[str, int] = Field(default_factory=dict)
+    provider: Optional[str] = None
+
+
+BOARD_DEFAULT_QUESTION = "Explain what's on my board and point out anything wrong or missing."
+
+
+def build_board_prompt(topic: str, level: str, notes: list[str], shapes: dict[str, int]) -> str:
+    """System prompt for questions about the whiteboard. The model only sees the text notes."""
+    lines = [f"{i}. {n.strip()[:500]}" for i, n in enumerate(notes, 1) if n.strip()]
+    board_text = "\n".join(lines) if lines else "(no text on the board yet)"
+    strokes, boxes, circles = (int(shapes.get(k, 0) or 0) for k in ("path", "rect", "circle"))
+    return f"""You are Synapse, an AI tutor. A student studying {topic} at {level} level is working on a whiteboard and wants your help.
+
+You can read only the text they wrote on the board. You cannot see their drawings: the board also has {strokes} freehand strokes, {boxes} boxes and {circles} circles.
+
+Text on the board, top to bottom:
+{board_text}
+
+Answer their question about the board. Check the notes for mistakes and say plainly what is wrong and why. If something important is missing, say what. If the question is about a drawing, say that you can only read text and ask them to label it. Keep the answer short and use Markdown."""
+
+
+@router.post("/board", summary="Ask about the whiteboard (SSE)")
+async def ask_about_board(body: BoardRequest, username: str = Depends(get_username)):
+    """Stream an answer about the text on the learner's whiteboard."""
+    loop = asyncio.get_running_loop()
+
+    async def _stream():
+        learner = await loop.run_in_executor(None, load_learner_context, username, body.topic)
+        level = learner["level"] or "Intermediate"
+        system_prompt = build_board_prompt(body.topic, level, body.notes, body.shapes)
+        question = body.question.strip() or BOARD_DEFAULT_QUESTION
+        used: dict = {}
+
+        from backend.llm_client import LLMUnavailable, stream_response  # type: ignore
+
+        def _answer():
+            return stream_response(question, system_prompt, provider=body.provider,
+                                   temperature=0.5, max_tokens=1200, used=used)
+
+        try:
+            async for piece in iterate_in_thread(_answer):
+                yield sse({"type": "chunk", "content": piece})
+        except LLMUnavailable:
+            yield sse({"type": "chunk", "content":
+                       "No AI model is reachable right now. Check that GROQ_API_KEY is set in backend/.env."})
+        except Exception as exc:
+            yield sse({"type": "chunk", "content": f"\n\n*The answer stopped early: {exc}*"})
+
+        yield sse({"type": "metadata", "metadata": {
+            "requested_provider": body.provider,
+            "provider": used.get("provider"),
+            "model": used.get("model"),
+        }})
+        yield sse({"type": "done"})
+
+    return StreamingResponse(_stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

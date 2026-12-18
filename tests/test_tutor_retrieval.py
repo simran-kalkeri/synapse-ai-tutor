@@ -1,67 +1,54 @@
-"""The tutor route hands GraphRAG passages to the model as a list."""
-import asyncio
-import json
-import sys
-import types
+"""The /tutor/explain route streams an answer built from GraphRAG passages and the learner's profile."""
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
-class FakeRag:
-    is_ready = True
-
-    def graph_rag_search(self, question, topic, k=6):
-        # Same shape as backend.rag.RAGPipeline.graph_rag_search
-        return {
-            "chunks": [{"source": "deep-learning.pdf", "page": 42,
-                        "text": "Self-attention lets every token attend to every other token."}],
-            "expanded_query": question,
-            "matched_concepts": [],
-            "neighbour_concepts": [],
-            "retrieval_method": "GraphRAG",
-            "graph_stats": {},
-        }
-
-    def search(self, query, k=5):
-        return []
-
-
-def test_graph_passages_reach_the_model_and_come_back_as_sources(tmp_path, monkeypatch):
-    from backend import progress_tracker
-    monkeypatch.setattr(progress_tracker, "PROGRESS_FILE", str(tmp_path / "progress.json"))
-
-    memory = types.ModuleType("backend.student_memory")
-    memory.generate_student_summary = lambda username: {}
-    memory.get_recent_messages = lambda username, topic: []
-    memory.add_message = lambda *args, **kwargs: None
-    monkeypatch.setitem(sys.modules, "backend.student_memory", memory)
-
-    seen = {}
-
-    def fake_generate(**kwargs):
-        seen.update(kwargs)
-        chunks = kwargs["retrieved_chunks"]
-        # backend.llm_client reads the passages exactly like this
-        sources = [{"source": c["source"], "page": c["page"], "text": c["text"]} for c in chunks[:5]]
-        return {"full_response": "Self-attention weighs every token against every other.",
-                "sources": sources}
-
-    llm = types.ModuleType("backend.llm_client")
-    llm.generate_tutoring_response = fake_generate
-    monkeypatch.setitem(sys.modules, "backend.llm_client", llm)
-
+def _client(fake_rag):
     from api.v1 import tutor
+    from dependencies import get_rag_pipeline, get_username
 
-    async def collect():
-        return [event async for event in tutor._stream_tutor_response(
-            topic="Transformers", question="What is self-attention?", level="Intermediate",
-            username="learner", rag_pipeline=FakeRag(), model=None)]
+    app = FastAPI()
+    app.include_router(tutor.router)
+    app.dependency_overrides[get_username] = lambda: "learner"
+    app.dependency_overrides[get_rag_pipeline] = lambda: fake_rag
+    return TestClient(app)
 
-    events = [json.loads(e[len("data: "):]) for e in asyncio.run(collect())]
 
-    assert isinstance(seen["retrieved_chunks"], list)
-    assert seen["retrieved_chunks"][0]["page"] == 42
+def test_graph_passages_reach_the_model_and_come_back_as_sources(isolated_data, fake_rag, fake_model, sse_events):
+    resp = _client(fake_rag).post("/tutor/explain", json={
+        "topic": "Transformers", "question": "What is self-attention?", "level": "Intermediate"})
+    events = sse_events(resp)
 
-    text = "".join(e["content"] for e in events if e["type"] == "chunk")
-    assert "Error generating response" not in text
-    sources = [e for e in events if e["type"] == "sources"]
-    assert sources and sources[0]["sources"][0]["source"] == "deep-learning.pdf"
+    prompt = fake_model["calls"][0]["system_prompt"]
+    assert "deep-learning.pdf (Page 42)" in prompt  # the GraphRAG passage, not the plain-search one
+
+    chunks = [e["content"] for e in events if e["type"] == "chunk"]
+    assert chunks == fake_model["script"]["pieces"]  # each piece forwarded as written
+    sources = next(e for e in events if e["type"] == "sources")["sources"]
+    assert sources[0]["source"] == "deep-learning.pdf" and sources[0]["page"] == 42
+    meta = next(e for e in events if e["type"] == "metadata")["metadata"]
+    assert meta["provider"] == "groq" and meta["fallback_used"] is False
     assert events[-1]["type"] == "done"
+
+
+def test_the_learners_assessed_level_and_gaps_shape_the_prompt(isolated_data, fake_rag, fake_model, sse_events):
+    from backend import progress_tracker
+    progress_tracker.update_assessment_score("learner", "Transformers", 9, 30, "Beginner",
+                                             ["Vectors & Embeddings", "Sequence Modeling"])
+
+    _client(fake_rag).post("/tutor/explain", json={
+        "topic": "Transformers", "question": "What is self-attention?", "level": "Advanced",
+        "explain_mode": "exam"})
+
+    prompt = fake_model["calls"][0]["system_prompt"]
+    assert "Level: Beginner" in prompt  # the assessed level wins over the one the client sent
+    assert "Vectors & Embeddings" in prompt and "Current Mastery: 30%" in prompt
+    assert "concise exam-ready explanation" in prompt
+
+
+def test_the_exchange_is_remembered(isolated_data, fake_rag, fake_model):
+    from backend.student_memory import get_recent_messages
+
+    _client(fake_rag).post("/tutor/explain", json={"topic": "Transformers", "question": "Why scale by sqrt(d)?"})
+    roles = [(m["role"], m["content"]) for m in get_recent_messages("learner", "Transformers")]
+    assert roles == [("user", "Why scale by sqrt(d)?"), ("assistant", "".join(fake_model["script"]["pieces"]))]

@@ -42,13 +42,13 @@ Built as a team project for **Gen AI Hackathon 2026 (Team A2)**.
 ## Features
 
 ### Learning experience
-- **Adaptive tutoring (SSE streaming):** `POST /api/v1/tutor/explain` streams a structured explanation tuned to the learner's level, weak and strong topics, recent mistakes and conversation history.
+- **Adaptive tutoring (SSE streaming):** `POST /api/v1/tutor/explain` streams a structured explanation token by token as the model writes it, built from GraphRAG passages and tuned to the learner's assessed level, knowledge gaps, weak and strong topics, recent mistakes and conversation history.
 - **Six explain modes:** `eli5` · `high_school` · `college` · `researcher` · `exam` · `interview`.
 - **Adaptive assessment:** 15-question diagnostics (5 Easy / 5 Intermediate / 5 Hard) drawn from a question bank (`manus-dataset.jsonl`). They score proficiency, update mastery and surface knowledge gaps.
-- **Agentic tutor:** `POST /api/v1/agent/tutor` plans its steps from the question, always retrieving first and then adding an analogy, quiz, summary or prerequisite check as needed. It streams progress as it goes.
+- **Agentic tutor:** `POST /api/v1/agent/tutor` plans its steps from the question, always retrieving first and then adding an analogy, quiz, summary or prerequisite check as needed. Its final answer uses the same adaptive prompt and streams token by token, followed by its sources and the model that wrote it. The React tutor page uses this route.
 - **Visual Engine:** step-by-step animation frames (base64 PNGs) for neural networks, transformers, binary search, linked lists, recursion and the RAG pipeline. The topic is classified by the LLM, with a lookup-table fallback.
 - **Voice layer:** speech-to-text with Faster-Whisper (local, int8 on CPU), and text-to-speech with gTTS, with optional ElevenLabs.
-- **Study tools:** AI-generated notes, per-topic learning roadmaps with step completion, an interactive knowledge-graph explorer, a whiteboard, study sessions, goals and streaks.
+- **Study tools:** AI-generated notes, per-topic learning roadmaps with step completion, an interactive knowledge-graph explorer, a whiteboard whose **Ask AI** panel checks the text written on the board, study sessions, goals and streaks.
 - **Spaced repetition:** an SM-2 review queue (`/api/v1/revision`).
 - **AI mentor:** a personalized daily brief, learning goals and thumbs up/down feedback (`/api/v1/mentor`).
 - **Curriculum:** Neural Networks, CNNs, RNNs, Transformers, LLMs, Prompt Engineering, Generative AI Fundamentals, GANs, Diffusion Models, Fine-Tuning and RAG.
@@ -57,7 +57,7 @@ Built as a team project for **Gen AI Hackathon 2026 (Team A2)**.
 - **GraphRAG:** knowledge-graph (NetworkX) query expansion before FAISS vector search, then reranking.
 - **Hybrid retrieval building blocks:** BM25 + dense retrieval, a cross-encoder reranker, context compression and citation generation (`synapse_ai_tutor/ai/rag/`).
 - **Embeddings:** `BAAI/bge-large-en-v1.5` (sentence-transformers). Chunks are 800 characters with 150 overlap, top-k 5, and are cached so the FAISS index is only built once.
-- **Multi-provider LLM routing:** Groq (`llama-3.3-70b-versatile`) is the primary provider, with NVIDIA NIM (`nvidia/nemotron-3-ultra-550b-a55b`, OpenAI-compatible) and Ollama (local) as alternatives.
+- **Multi-provider LLM routing:** Groq (`llama-3.3-70b-versatile`) is the primary provider, with NVIDIA NIM (`nvidia/nemotron-3-ultra-550b-a55b`, OpenAI-compatible) and Ollama (local) as alternatives. Learners pick one in the tutor (`GET /api/v1/tutor/providers` lists those configured); if it fails before answering, the next one takes over, and each answer says which model wrote it.
 - **Response quality checks:** `/api/v1/eval/measure` gives a lightweight RAGAS-style groundedness / faithfulness / retrieval-precision score. `/api/v1/eval/stats` reports satisfaction ratings.
 
 ### Platform
@@ -343,10 +343,16 @@ GET /health
 
 ## Testing
 
-Tests for assessment saving, the tutor's GraphRAG hand-off and the Visual Engine live in `tests/`. They need no database, API key or search index:
+Backend tests live in `tests/`. They need no database, API key or search index; the model and the search index are replaced with scripted stand-ins. They cover:
+
+- token streaming (each piece reaches the client before the model finishes) and provider choice and fallback
+- the tutor and agent routes: GraphRAG passages, the learner's level and gaps, explain modes, sources, saved conversation
+- the whiteboard's Ask AI endpoint and the provider list
+- assessment saving, RAG search, notes, roadmaps and the dashboard's recent activity
+- the Visual Engine's frames
 
 ```bash
-pip install pytest fastapi httpx pydantic-settings "python-jose[cryptography]" numpy matplotlib pillow networkx
+pip install pytest fastapi httpx python-multipart pydantic-settings "python-jose[cryptography]" requests structlog numpy matplotlib pillow networkx
 pytest tests
 ```
 
@@ -356,7 +362,7 @@ Login tests live in `backend/tests/` (success and failure via FastAPI's `TestCli
 pytest backend/tests
 ```
 
-> The suite is minimal. `backend/` and `synapse_ai_tutor/backend/` are both packages named `backend`, so imports may need `PYTHONPATH` adjustments. `test_login_success` also assumes a demo password that may not match your seeded users.
+> `backend/` and `synapse_ai_tutor/backend/` are both packages named `backend`, so imports may need `PYTHONPATH` adjustments. `test_login_success` also assumes a demo password that may not match your seeded users.
 
 Frontend lint and type-check:
 
@@ -397,7 +403,7 @@ Pass `JWT_SECRET_KEY`, `GROQ_API_KEY` and the other variables through your shell
 
 1. Fork the repository and create a branch: `git checkout -b feature/your-feature`.
 2. Keep AI logic in `synapse_ai_tutor/` and HTTP concerns in `backend/api/v1/`. Add Pydantic schemas for new endpoints.
-3. Run `npm run lint` / `npm run build` for frontend changes and `pytest backend/tests` for backend changes.
+3. Run `npm run lint` / `npm run build` for frontend changes and `pytest tests` for backend changes.
 4. Never commit `.env` files, API keys or generated data (`faiss_index.bin`, `chunks.pkl`, `data/books/`).
 5. Commit with a clear message, push, and open a Pull Request that describes the change and how you tested it.
 
@@ -408,8 +414,9 @@ Based on the open items in `improvements.txt`, `docker-compose.pg.yml` and `LEGA
 - [ ] **PostgreSQL wiring:** activate the SQLAlchemy repositories for users and progress (`PGProgressRepository` is still an empty shell) and merge the duplicate Alembic revisions.
 - [ ] **Background worker:** implement `workers/celery_app.py` for TTS, notes and embedding jobs.
 - [ ] **Consolidate duplicates:** keep one LLM client and one RAG implementation (`synapse_ai_tutor/backend/` vs `synapse_ai_tutor/ai/`).
-- [ ] **Frontend polish:** make the tutor's provider toggle work, implement the whiteboard's "Ask AI" button, add token refresh on hydrate, and type the API responses.
-- [ ] **Broader test coverage:** route-level tests for RAG search, notes and roadmaps, and tests for the React app.
+- [ ] **Model routing:** `generate_response` unpacks the router's three return values into two, so the router always fails and every question uses the default model. Fix it, then decide which questions should go to the smaller model.
+- [ ] **Frontend polish:** add token refresh on hydrate and type the API responses.
+- [ ] **Broader test coverage:** tests for the React app, and for the voice, mentor, revision and study-session routes.
 - [ ] **More visuals:** CNN, GAN and diffusion-model visualizers.
 - [ ] **Multi-language** voice narration and LLM responses.
 - [ ] Retire the legacy Streamlit UI once all its features are available in React.

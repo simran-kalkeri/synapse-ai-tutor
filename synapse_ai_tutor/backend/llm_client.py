@@ -240,76 +240,192 @@ def generate_response(
     # No providers available
     return "__LLM_OFFLINE__"
 
+# ── Streaming ────────────────────────────────────────────────────────────────
+
+class LLMUnavailable(Exception):
+    """No provider produced any text."""
+
+
+class LLMStreamError(Exception):
+    """A provider failed after it had already sent part of its answer."""
+
+
+PROVIDER_LABELS = {
+    "groq": "Groq · Llama 3.3 70B",
+    "nvidia": "NVIDIA NIM · Nemotron",
+    "ollama": "Ollama (local)",
+}
+
+
+def _nvidia_config() -> tuple:
+    """(api_key, model, base_url) for NVIDIA NIM, from the environment or settings."""
+    key = os.getenv("NVIDIA_API_KEY", "")
+    model = os.getenv("NVIDIA_MODEL", "")
+    base = os.getenv("NVIDIA_BASE_URL", "")
+    if not key or not model or not base:
+        try:
+            from config.settings import get_settings  # type: ignore
+            s = get_settings()
+            key = key or (s.NVIDIA_API_KEY or "")
+            model = model or s.NVIDIA_MODEL
+            base = base or s.NVIDIA_BASE_URL
+        except Exception:
+            pass
+    return (key, model or "nvidia/nemotron-3-ultra-550b-a55b",
+            base or "https://integrate.api.nvidia.com/v1")
+
+
+def available_providers() -> list:
+    """Which providers this server can use, for the tutor's model picker."""
+    return [
+        {"id": "groq", "label": PROVIDER_LABELS["groq"], "available": bool(_get_groq_key())},
+        {"id": "nvidia", "label": PROVIDER_LABELS["nvidia"], "available": bool(_nvidia_config()[0])},
+        {"id": "ollama", "label": PROVIDER_LABELS["ollama"], "available": OLLAMA_ENABLED},
+    ]
+
+
+def _messages(prompt: str, system_prompt: str) -> list:
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+    return messages
+
+
+def _stream_groq(prompt, system_prompt, temperature, max_tokens, model):
+    from groq import Groq
+    key = _get_groq_key()
+    if not key:
+        raise ConnectionError("GROQ_API_KEY is not set")
+    stream = Groq(api_key=key).chat.completions.create(
+        model=model, messages=_messages(prompt, system_prompt),
+        temperature=temperature, max_tokens=max_tokens, stream=True,
+    )
+    for chunk in stream:
+        delta = chunk.choices[0].delta if chunk.choices else None
+        if delta and delta.content:
+            yield delta.content
+
+
+def _stream_ollama(prompt, system_prompt, temperature, max_tokens, model):
+    import json as _json
+    payload = {
+        "model": model, "messages": _messages(prompt, system_prompt), "stream": True,
+        "options": {"temperature": temperature, "num_predict": max_tokens},
+    }
+    resp = requests.post(f"{get_ollama_base_url()}/api/chat", json=payload,
+                         stream=True, timeout=GENERATE_TIMEOUT)
+    resp.raise_for_status()
+    for line in resp.iter_lines(decode_unicode=True):
+        if not line:
+            continue
+        try:
+            content = _json.loads(line).get("message", {}).get("content", "")
+        except _json.JSONDecodeError:
+            continue
+        if content:
+            yield content
+
+
+def _stream_nvidia(prompt, system_prompt, temperature, max_tokens, model):
+    import json as _json
+    key, _default_model, base = _nvidia_config()
+    if not key:
+        raise ConnectionError("NVIDIA_API_KEY is not set")
+    resp = requests.post(
+        f"{base}/chat/completions",
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json={"model": model, "messages": _messages(prompt, system_prompt),
+              "temperature": temperature, "max_tokens": max_tokens, "stream": True},
+        stream=True, timeout=GENERATE_TIMEOUT,
+    )
+    if resp.status_code != 200:
+        raise ConnectionError(f"NVIDIA NIM returned {resp.status_code}")
+    for line in resp.iter_lines(decode_unicode=True):
+        if not line or not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            break
+        try:
+            choices = _json.loads(data).get("choices") or [{}]
+        except _json.JSONDecodeError:
+            continue
+        content = (choices[0].get("delta") or {}).get("content")
+        if content:
+            yield content
+
+
+def _provider_order(provider: str = None) -> list:
+    """The chosen provider first, then the default order: Ollama (if enabled), then Groq."""
+    default = (["ollama"] if OLLAMA_ENABLED else []) + ["groq"]
+    if provider in ("groq", "nvidia", "ollama"):
+        return [provider] + [p for p in default if p != provider]
+    return default
+
+
+def stream_response(
+    prompt: str,
+    system_prompt: str = None,
+    model: str = None,
+    temperature: float = 0.7,
+    max_tokens: int = 2048,
+    provider: str = None,
+    used: dict = None,
+):
+    """Yield the answer in pieces as the model writes it.
+
+    Tries the chosen provider first and moves on to the next only if one fails
+    before sending any text. `used`, if given, is filled with the provider and
+    model that actually answered. Raises LLMUnavailable when no provider
+    answers, and LLMStreamError when one stops part-way through.
+    """
+    used = used if used is not None else {}
+    used["requested_provider"] = provider
+    streams = {"groq": _stream_groq, "nvidia": _stream_nvidia, "ollama": _stream_ollama}
+    errors = []
+    for name in _provider_order(provider):
+        if name == "nvidia":
+            name_model = _nvidia_config()[1]
+        elif name == "ollama":
+            name_model = model or DEFAULT_MODEL
+        else:
+            name_model = model or GROQ_MODEL
+        produced = False
+        try:
+            for piece in streams[name](prompt, system_prompt or "", temperature, max_tokens, name_model):
+                if not piece:
+                    continue
+                if not produced:
+                    produced = True
+                    used["provider"], used["model"] = name, name_model
+                yield piece
+            if produced:
+                return
+            errors.append(f"{name}: empty response")
+        except Exception as exc:
+            if produced:
+                raise LLMStreamError(f"{name} stopped part-way: {exc}") from exc
+            errors.append(f"{name}: {exc}")
+    raise LLMUnavailable("; ".join(errors) or "no provider configured")
+
+
 def generate_response_streaming(
     prompt: str,
     system_prompt: str = None,
     model: str = None,
     temperature: float = 0.7,
     max_tokens: int = 2048,
+    provider: str = None,
 ):
-    """
-    Stream tokens from Ollama (primary) or Groq (fallback) as they arrive.
-    Synchronous generator yielding individual token strings.
-    """
-    if OLLAMA_ENABLED:
-        try:
-            messages = []
-            if system_prompt:
-                messages.append({"role": "system", "content": system_prompt})
-            messages.append({"role": "user", "content": prompt})
-
-            payload = {
-                "model": model or DEFAULT_MODEL,
-                "messages": messages,
-                "stream": True,
-                "options": {"temperature": temperature, "num_predict": max_tokens},
-            }
-            base_url = get_ollama_base_url()
-            resp = requests.post(f"{base_url}/api/chat", json=payload, stream=True, timeout=GENERATE_TIMEOUT)
-            resp.raise_for_status()
-
-            for line in resp.iter_lines(decode_unicode=True):
-                if line:
-                    import json as _json
-                    try:
-                        data = _json.loads(line)
-                        content = data.get("message", {}).get("content", "")
-                        if content:
-                            yield content
-                    except _json.JSONDecodeError:
-                        continue
-            return
-        except Exception:
-            pass  # Fall through to Groq
-
-    # Fallback: Groq streaming
-    from groq import Groq
-    groq_key = _get_groq_key()
-    if not groq_key:
+    """Older interface: like stream_response, but yields "__LLM_OFFLINE__" instead of raising."""
+    try:
+        yield from stream_response(prompt, system_prompt, model, temperature, max_tokens, provider)
+    except LLMUnavailable:
         yield "__LLM_OFFLINE__"
-        return
-
-    client = Groq(api_key=groq_key)
-    messages = []
-    if system_prompt:
-        messages.append({"role": "system", "content": system_prompt})
-    messages.append({"role": "user", "content": prompt})
-
-    stream = client.chat.completions.create(
-        model=model or GROQ_MODEL,
-        messages=messages,
-        temperature=temperature,
-        max_tokens=max_tokens,
-        stream=True,
-    )
-
-    for chunk in stream:
-        delta = chunk.choices[0].delta
-        if delta and delta.content:
-            yield delta.content
 
 
-def generate_tutoring_response(
+def stream_tutoring_response(
     topic: str,
     level: str,
     knowledge_gaps: list,
@@ -317,25 +433,70 @@ def generate_tutoring_response(
     student_question: str,
     mastery: int = 0,
     model: str = None,
-    provider: str = None,                    # 'groq' | 'nvidia' | None (auto)
-    extra_system_instruction: str = None,    # explain-mode prefix (eli5, researcher, etc.)
-    # Student Digital Twin — all optional, safe to omit
+    provider: str = None,
+    extra_system_instruction: str = None,
     weak_topics: list = None,
     strong_topics: list = None,
     recent_mistakes: list = None,
     recent_context: list = None,
-) -> dict:
-    """
-    Generate a comprehensive adaptive tutoring response.
+    used: dict = None,
+):
+    """Streaming version of generate_tutoring_response: yields the answer as it is written.
 
-    Injects topic, level, mastery, knowledge gaps, and optional student
-    memory (weak/strong topics, recent mistakes, conversation context)
-    into the system prompt for personalised tutoring.
-
-    Returns:
-        dict with keys: explanation, analogy, example, practice_questions,
-                        full_response, sources, llm_available, fallback_used
+    If no model is reachable it yields the textbook-only fallback answer instead
+    and sets used["fallback_used"].
     """
+    used = used if used is not None else {}
+    system_prompt, _sources = build_tutoring_prompt(
+        topic, level, knowledge_gaps, retrieved_chunks,
+        mastery=mastery,
+        extra_system_instruction=extra_system_instruction,
+        weak_topics=weak_topics,
+        strong_topics=strong_topics,
+        recent_mistakes=recent_mistakes,
+        recent_context=recent_context,
+    )
+    used.setdefault("fallback_used", False)
+    try:
+        yield from stream_response(
+            student_question, system_prompt, model=model, provider=provider,
+            temperature=0.7, max_tokens=3000, used=used,
+        )
+    except LLMUnavailable:
+        used["fallback_used"] = True
+        yield _build_fallback_response(
+            topic, level, knowledge_gaps or [], retrieved_chunks or [], student_question, "__LLM_OFFLINE__"
+        )
+
+
+def tutoring_sources(retrieved_chunks: list) -> list:
+    """The passages the tutor cites, in the shape the API returns them."""
+    return [
+        {"source": c["source"], "page": c["page"], "text": c["text"][:300]}
+        for c in (retrieved_chunks or [])[:5]
+    ]
+
+
+def build_tutoring_prompt(
+    topic: str,
+    level: str,
+    knowledge_gaps: list,
+    retrieved_chunks: list,
+    mastery: int = 0,
+    extra_system_instruction: str = None,
+    weak_topics: list = None,
+    strong_topics: list = None,
+    recent_mistakes: list = None,
+    recent_context: list = None,
+) -> tuple:
+    """Build the adaptive tutoring system prompt.
+
+    Returns (system_prompt, sources). Shared by the blocking and streaming paths
+    so both ask the model exactly the same thing.
+    """
+    knowledge_gaps = knowledge_gaps or []
+    retrieved_chunks = retrieved_chunks or []
+    mastery = mastery or 0
     # Build context from retrieved chunks (always available)
     context_text = ""
     sources = []
@@ -409,6 +570,46 @@ A concrete step-by-step example (include code or math where appropriate for the 
 2-3 practice questions the student can answer to test understanding.
 
 Be thorough, encouraging, and fully adapted to {level} level."""
+
+    return system_prompt, sources
+
+
+def generate_tutoring_response(
+    topic: str,
+    level: str,
+    knowledge_gaps: list,
+    retrieved_chunks: list,
+    student_question: str,
+    mastery: int = 0,
+    model: str = None,
+    provider: str = None,                    # 'groq' | 'nvidia' | None (auto)
+    extra_system_instruction: str = None,    # explain-mode prefix (eli5, researcher, etc.)
+    # Student Digital Twin — all optional, safe to omit
+    weak_topics: list = None,
+    strong_topics: list = None,
+    recent_mistakes: list = None,
+    recent_context: list = None,
+) -> dict:
+    """
+    Generate a comprehensive adaptive tutoring response.
+
+    Injects topic, level, mastery, knowledge gaps, and optional student
+    memory (weak/strong topics, recent mistakes, conversation context)
+    into the system prompt for personalised tutoring.
+
+    Returns:
+        dict with keys: explanation, analogy, example, practice_questions,
+                        full_response, sources, llm_available, fallback_used
+    """
+    system_prompt, sources = build_tutoring_prompt(
+        topic, level, knowledge_gaps, retrieved_chunks,
+        mastery=mastery,
+        extra_system_instruction=extra_system_instruction,
+        weak_topics=weak_topics,
+        strong_topics=strong_topics,
+        recent_mistakes=recent_mistakes,
+        recent_context=recent_context,
+    )
 
     raw = generate_response(
         prompt=student_question,

@@ -709,8 +709,9 @@ async def get_dashboard_stats(username: str = Depends(get_username)):
                 for attempt in data.get("assessment_history", [])[-3:]:
                     activity.append(ActivityItem(
                         event_type="assessment_completed", topic=t,
-                        timestamp=attempt.get("timestamp", ""),
-                        details=f"Score: {attempt.get('percentage', 0)}%",
+                        # progress_tracker saves each attempt with "date" and "mastery"
+                        timestamp=attempt.get("timestamp") or attempt.get("date", ""),
+                        details=f"Score: {attempt.get('percentage', attempt.get('mastery', 0))}%",
                     ))
         activity.sort(key=lambda x: x.timestamp, reverse=True)
         return DashboardResponse(

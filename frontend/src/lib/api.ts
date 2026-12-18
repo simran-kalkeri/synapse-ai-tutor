@@ -62,7 +62,7 @@ import type {
   VisualizeResponse, VisualizeTopicsResponse,
   TTSResponse, STTResponse,
   AnalyticsData, StudyGoal,
-  RagUploadResponse,
+  RagUploadResponse, ProviderInfo,
 } from '@/types'
 
 export default api
@@ -78,6 +78,7 @@ export const authApi = {
 
 export const tutorApi = {
   topics: () => api.get<string[]>('/api/v1/tutor/topics'),
+  providers: () => api.get<{ providers: ProviderInfo[]; default: string }>('/api/v1/tutor/providers'),
   selectTopic: (topic: string) => api.post('/api/v1/tutor/topics/select', { topic }),
 }
 
