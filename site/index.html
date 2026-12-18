@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=8">
+<link rel="stylesheet" href="assets/style.css?v=12">
 <script>
   (function () {
     var t = null;
@@ -28,11 +28,11 @@
 <header class="bar">
   <a class="brand" href="#top" translate="no">Synapse</a>
   <nav aria-label="Sections">
-    <a href="#check">The check</a>
+    <a href="#check">Gaps</a>
     <a href="#ask">Ask</a>
     <a href="#modes">Levels</a>
     <a href="#visual">Visuals</a>
-    <a href="#built">The code</a>
+    <a href="#built">Code</a>
   </nav>
   <div class="bar-end">
     <button class="icon" id="theme" type="button" aria-label="Switch to light theme">
@@ -47,118 +47,100 @@
 
 <main id="main">
 
-<section class="scene" id="top" data-scene="hero">
-  <div class="col hero">
-    <h1>Synapse checks what you know before it teaches.</h1>
-    <p class="lede">An AI tutor for ten machine-learning topics. Each star is a concept it teaches, and each line shows what that concept builds on.</p>
+<section class="scene hero" id="top" data-scene="hero">
+  <div class="title">
+    <h1>Checks first.<br>Then teaches.</h1>
+    <p>An AI tutor that finds your gaps before it explains.</p>
     <p class="act">
-      <a class="go" href="#check">Take the check</a>
-      <a class="quiet" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Read the code</a>
+      <a class="go" href="#check">Find the gaps</a>
+      <a class="go alt" href="https://github.com/simran-kalkeri/synapse-ai-tutor">View the code</a>
     </p>
   </div>
 </section>
 
 <section class="scene" id="check" data-scene="check">
-  <div class="col">
-    <h2>First, fifteen questions.</h2>
-    <p class="sub">Tick what a learner got right. Their gaps light up on the map.</p>
-    <label class="field">
-      <span>Topic</span>
-      <select id="topic"></select>
-    </label>
+  <div class="title">
+    <h2>Find the gaps.</h2>
+    <p>Tick the right answers. Watch the map.</p>
+  </div>
+  <div class="dock">
+    <label class="sr" for="topic">Topic</label>
+    <select id="topic"></select>
     <div class="grid" id="grid" role="group" aria-label="Answer sheet"></div>
-    <div class="verdict" aria-live="polite">
-      <p class="score"><b id="pts">19</b><span>/30</span></p>
-      <p class="level" id="level"></p>
-    </div>
-    <dl class="pairs" aria-live="polite">
-      <div><dt>Review first</dt><dd class="gap" id="gaps"></dd></div>
-      <div><dt>Already solid</dt><dd class="known" id="known"></dd></div>
-    </dl>
+    <p class="score"><b id="pts">19</b><span>/30</span></p>
+    <p class="key"><span id="level"></span><span class="gap" id="n-gaps"></span><span class="known" id="n-known"></span></p>
+    <p class="sr" id="says" aria-live="polite"></p>
   </div>
 </section>
 
 <section class="scene" id="ask" data-scene="ask">
-  <div class="col">
-    <h2>Then, ask anything.</h2>
-    <p class="sub">Synapse spots the concepts in a question and searches the textbooks for their neighbours too.</p>
+  <div class="title">
+    <h2>Ask anything.</h2>
+    <p>It looks up the related ideas too.</p>
+  </div>
+  <div class="dock">
     <label class="sr" for="q">Your question</label>
     <input id="q" type="text" value="How does backpropagation work?" autocomplete="off" spellcheck="false">
-    <p class="tries" id="tries"><span>Try</span>
-      <button type="button">How does backpropagation work?</button>
-      <button type="button">How do embeddings work?</button>
-      <button type="button">What is mode collapse?</button>
-    </p>
-    <dl class="pairs" aria-live="polite">
-      <div><dt>Found</dt><dd id="a-match"></dd></div>
-      <div><dt>Also searched</dt><dd class="line" id="a-expand"></dd></div>
-      <div><dt>Answered by</dt><dd id="a-model"></dd></div>
-    </dl>
+    <div class="options" id="tries" role="group" aria-label="Example questions">
+      <button type="button" data-q="How does backpropagation work?">Backpropagation</button>
+      <button type="button" data-q="How do embeddings work?">Embeddings</button>
+      <button type="button" data-q="What is mode collapse?">Mode collapse</button>
+    </div>
+    <p class="key"><span class="line" id="n-expand"></span><span id="a-model"></span></p>
+    <p class="sr" id="found" aria-live="polite"></p>
   </div>
 </section>
 
 <section class="scene" id="modes" data-scene="modes">
-  <div class="col">
-    <h2>Explained at your level.</h2>
-    <p class="sub">Pick how it should explain. This is the instruction it adds to the prompt, word for word.</p>
+  <div class="title">
+    <h2>Pick a level.</h2>
+    <p>One answer, six ways to say it.</p>
+  </div>
+  <div class="dock">
     <div class="options" id="mode-names" role="radiogroup" aria-label="Explain mode"></div>
-    <blockquote id="mode-quote" aria-live="polite"></blockquote>
-    <details class="prompt">
-      <summary>See the whole prompt for the sheet above</summary>
-      <pre id="prompt"></pre>
-      <p class="note">Built by <code>build_tutoring_prompt</code> in <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/llm_client.py">llm_client.py</a>. The passage is a placeholder for what search finds.</p>
-    </details>
+    <p class="quote" id="mode-quote" aria-live="polite"></p>
   </div>
 </section>
 
 <section class="scene" id="visual" data-scene="visual">
-  <div class="col">
-    <h2>And it draws the hard parts.</h2>
-    <p class="sub">Step-by-step frames from the Visual Engine, which it can also read aloud.</p>
-    <div class="options" id="reel-tabs" role="tablist" aria-label="Visualization"></div>
-    <p class="caption" id="caption" aria-live="polite"></p>
-    <p class="aside" id="aside"></p>
-    <div class="track">
-      <button type="button" class="play" id="play" aria-pressed="false" aria-label="Play">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
-      </button>
-      <label class="sr" for="scrub">Step</label>
-      <input type="range" id="scrub" min="0" max="12" value="0" step="1">
-      <output id="step" for="scrub">1 / 13</output>
-    </div>
+  <div class="title">
+    <h2>See it happen.</h2>
+    <p id="caption" aria-live="polite"></p>
   </div>
   <figure class="frame"><img id="frame" alt="" width="872" height="312" decoding="async"></figure>
+  <div class="dock">
+    <button type="button" class="play" id="play" aria-pressed="false" aria-label="Play">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
+    </button>
+    <label class="sr" for="scrub">Step</label>
+    <input type="range" id="scrub" min="0" max="12" value="0" step="1">
+    <output id="step" for="scrub">1 / 13</output>
+    <div class="options" id="reel-tabs" role="tablist" aria-label="Visualization"></div>
+  </div>
 </section>
 
 <section class="scene" id="built" data-scene="built">
-  <div class="col">
-    <h2>Open source. Tested on every push.</h2>
-    <ul class="stack">
-      <li><b>React 19</b> for the tutor, the check, roadmaps, notes and a whiteboard</li>
-      <li><b>FastAPI</b>, streaming each answer as it is written</li>
-      <li><b>NetworkX and FAISS</b> for the concept map and the textbook search</li>
-      <li><b>Llama 3.3 70B and 3.1 8B</b> on Groq, NVIDIA NIM or a local Ollama</li>
-    </ul>
-    <p class="sub">72 backend and 17 React tests on every push. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">See the runs</a></p>
-<pre class="run" translate="no">git clone https://github.com/simran-kalkeri/synapse-ai-tutor
-cd synapse-ai-tutor/backend &amp;&amp; uvicorn main:app
-cd ../frontend &amp;&amp; npm install &amp;&amp; npm run dev</pre>
-    <p class="act">
-      <a class="go" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Open the repository</a>
-      <a class="quiet" href="https://github.com/simran-kalkeri/synapse-ai-tutor#installation--setup">Full setup</a>
-    </p>
+  <div class="title">
+    <h2>Open source.</h2>
+    <p>React, FastAPI, FAISS and Llama 3.3. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">89 tests</a> on every push.</p>
+  </div>
+  <div class="dock">
+    <code class="run" id="run" translate="no">git clone https://github.com/simran-kalkeri/synapse-ai-tutor</code>
+    <button type="button" class="go alt" id="copy">Copy</button>
+    <a class="go" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Open on GitHub</a>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <p>Built by Team A2 for Gen AI Hackathon 2026. MIT licensed. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a> on GitHub. This page by Simran Kalkeri.</p>
+  <p>Built by Team A2 for Gen AI Hackathon 2026. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a></p>
+  <p>Page by Simran Kalkeri</p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="assets/data.js?v=8" defer></script>
-<script src="assets/app.js?v=8" defer></script>
-<script type="module" src="assets/graph.js?v=8"></script>
+<script src="assets/data.js?v=12" defer></script>
+<script src="assets/app.js?v=12" defer></script>
+<script type="module" src="assets/graph.js?v=12"></script>
 </body>
 </html>

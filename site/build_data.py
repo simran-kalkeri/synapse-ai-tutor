@@ -129,24 +129,11 @@ routing = {
     "groq": router.GROQ_MODELS,
 }
 
-# --- The tutoring prompt, built by the app's own function with placeholders --------
-
-llm = load("llm_client", ROOT / "synapse_ai_tutor/backend/llm_client.py")
-prompts = {}
-for level in ("Beginner", "Intermediate", "Advanced"):
-    system_prompt, _ = llm.build_tutoring_prompt(
-        "\u00a7TOPIC\u00a7", level, ["\u00a7GAPS\u00a7"],
-        [{"source": "\u00a7SOURCE\u00a7", "page": "\u00a7PAGE\u00a7", "text": "\u00a7PASSAGE\u00a7"}],
-        mastery=987654, extra_system_instruction="\u00a7MODE\u00a7",
-    )
-    prompts[level] = system_prompt.replace("987654", "\u00a7MASTERY\u00a7")
-
 data = {
     "modes": modes,
     "graph": {"nodes": len(nodes), "edges": edges},
     "graph3d": graph3d,
     "routing": routing,
-    "prompts": prompts,
     "prerequisites": gaps.PREREQUISITE_MAP,
     "weights": assessment.DIFFICULTY_WEIGHTS,
     "maxScore": assessment.MAX_SCORE_PER_TOPIC,

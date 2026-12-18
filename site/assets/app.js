@@ -2,7 +2,7 @@
 // Everything here mirrors the project's own code, read from it by
 // site/build_data.py: scoring (assessment.py), gaps (gap_detector.py), query
 // expansion (knowledge_graph.expand_query), model routing (ai/llm/router.py)
-// and the tutoring prompt (build_tutoring_prompt in llm_client.py).
+// and the explain modes (llm_client.py).
 (function () {
   'use strict';
 
@@ -10,12 +10,9 @@
   const MAP = S.prerequisites;
   const TOPICS = Object.keys(MAP);
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const list = (xs) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const emit = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
-
-  document.querySelectorAll('[data-k]').forEach((n) => { n.textContent = S.graph[n.dataset.k]; });
 
   // ── Light and dark ─────────────────────────────────────────────────────────
 
@@ -84,7 +81,7 @@
     const row = document.createElement('div');
     row.className = 'row';
     const w = S.weights[t.key];
-    row.innerHTML = `<p class="row-name">${t.name}<small>${w} ${w === 1 ? 'point' : 'points'} each</small></p>`;
+    row.innerHTML = `<p class="row-name" title="${w} ${w === 1 ? 'point' : 'points'} each">${t.name}</p>`;
     const dots = document.createElement('div');
     dots.className = 'dots';
     state.right[t.key].forEach((on, i) => {
@@ -101,12 +98,14 @@
     grid.append(row);
   });
 
+  // The map shows which prerequisites are which; the dock only counts them
   function renderCheck(r) {
-    $('pts').textContent = r.pts;
-    $('level').innerHTML = `<b>${r.level}</b>, ${r.mastery}% mastery`;
     const known = r.prereqs.filter((p) => !r.gaps.includes(p));
-    $('gaps').textContent = r.gaps.length ? r.gaps.join(', ') : 'Nothing. Ready for ' + state.topic + '.';
-    $('known').textContent = known.length ? known.join(', ') : 'None yet';
+    $('pts').textContent = r.pts;
+    $('level').textContent = r.level;
+    $('n-gaps').textContent = r.gaps.length ? `${r.gaps.length} to review` : '';
+    $('n-known').textContent = known.length ? `${known.length} solid` : '';
+    $('says').textContent = `${r.pts} of 30, ${r.level}. To review: ${list(r.gaps) || 'nothing'}. Solid: ${list(known) || 'none yet'}.`;
   }
 
   // ── Ask: the map widens the search (expand_query) and the router picks a model
@@ -126,8 +125,7 @@
   function expandQuery(question, topic) {
     const q = question.toLowerCase();
     let matched = S.graph3d.nodes.map((n) => n.id).filter((id) => q.includes(id.toLowerCase()));
-    const fellBack = !matched.length;
-    if (fellBack) matched = [topic];
+    if (!matched.length) matched = [topic];
     const neighbours = new Set();
     for (const c of matched) {
       descendants(c).forEach((d) => neighbours.add(d));
@@ -135,15 +133,11 @@
     }
     matched.forEach((m) => neighbours.delete(m));
     neighbours.delete(topic);
-    return { matched, expansion: [...neighbours].slice(0, 8), reach: neighbours.size, fellBack };
+    return { matched, expansion: [...neighbours].slice(0, 8) };
   }
 
   const R = S.routing;
   const PAT = Object.fromEntries(Object.entries(R.patterns).map(([k, v]) => [k, new RegExp(v, 'i')]));
-  const KIND = {
-    simple: 'a short factual question', code: 'a code question', math: 'a maths question',
-    complex: 'a conceptual question', deep_research: 'a research question',
-  };
   function classify(q) {
     const text = q.trim();
     if (PAT.DEEP_RESEARCH_PATTERNS.test(text)) return 'deep_research';
@@ -156,26 +150,23 @@
 
   function ask() {
     const q = $('q').value;
+    $('tries').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === q)));
     if (!q.trim()) {
-      $('a-match').textContent = $('a-expand').textContent = $('a-model').textContent = '';
+      $('n-expand').textContent = $('a-model').textContent = $('found').textContent = '';
       emit('synapse:ask', (window.synapseAsk = { matched: [], expansion: [] }));
       return;
     }
     const x = expandQuery(q, state.topic);
-    $('a-match').textContent = x.fellBack ? `No concept named, so the topic: ${state.topic}` : list(x.matched);
-    $('a-expand').innerHTML = x.expansion.length
-      ? `${esc(x.expansion.join(', '))}${x.reach > x.expansion.length ? `<small>the first ${x.expansion.length} of the ${x.reach} concepts it can reach</small>` : ''}`
-      : 'nothing more: its only neighbour is the topic itself';
-    const kind = classify(q);
-    const model = R.models[kind];
-    const where = R.providers[kind] === 'nvidia' ? 'NVIDIA NIM, or Groq’s Llama 3.3 70B if NIM isn’t set up' : 'Groq';
-    $('a-model').innerHTML = `${esc(model)}<small>${esc(KIND[kind])}, sent to ${esc(where)}</small>`;
+    const n = x.expansion.length;
+    $('n-expand').textContent = n ? `${n} related ${n === 1 ? 'idea' : 'ideas'}` : 'No related ideas';
+    $('a-model').textContent = R.models[classify(q)].split('/').pop();
+    $('found').textContent = `Found ${list(x.matched)}. Also searches ${list(x.expansion) || 'nothing more'}.`;
     emit('synapse:ask', (window.synapseAsk = { matched: x.matched, expansion: x.expansion }));
   }
   $('q').addEventListener('input', ask);
-  $('tries').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $('q').value = b.textContent; ask(); }));
+  $('tries').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $('q').value = b.dataset.q; ask(); }));
 
-  // ── Explain modes, and the whole prompt for the sheet ──────────────────────
+  // ── Explain modes: the first sentence of each real instruction ─────────────
 
   const MODE_NAMES = {
     eli5: 'Like I’m five', high_school: 'High school', college: 'College',
@@ -210,7 +201,7 @@
       b.tabIndex = on ? 0 : -1;
     });
     const quote = $('mode-quote');
-    const text = S.modes[k];
+    const text = S.modes[k].split('. ')[0].replace(/\.?$/, '.');
     cancelAnimationFrame(typing);
     if (!animate || reduced.matches) quote.textContent = text;
     else {
@@ -222,34 +213,12 @@
       };
       typing = requestAnimationFrame(tick);
     }
-    renderPrompt(assess());
-  }
-
-  function renderPrompt(r) {
-    let t = S.prompts[r.level] || S.prompts.Intermediate;
-    if (!r.gaps.length) t = t.replace('\nKnowledge Gaps to Address: §GAPS§\n', '');
-    if (!r.mastery) t = t.replace('\nCurrent Mastery: §MASTERY§%', '');
-    t = t.replace(/^Level: (\w+)$/m, 'Level: §LEVEL§');
-    const fills = {
-      MODE: [S.modes[state.mode], 'mode'], TOPIC: [state.topic, ''], LEVEL: [r.level, ''],
-      MASTERY: [String(r.mastery), ''], GAPS: [r.gaps.slice(0, 6).join(', '), 'gap'],
-      SOURCE: ['[textbook].pdf', 'ph'], PAGE: ['[page]', 'ph'], PASSAGE: ['[a passage search found for the question]', 'ph'],
-    };
-    $('prompt').innerHTML = t.split(/(§[A-Z]+§)/).map((part) => {
-      const m = /^§([A-Z]+)§$/.exec(part);
-      if (m && fills[m[1]]) return `<mark${fills[m[1]][1] ? ` class="${fills[m[1]][1]}"` : ''}>${esc(fills[m[1]][0])}</mark>`;
-      return esc(part);
-    }).join('');
   }
 
   // ── The Visual Engine reel ─────────────────────────────────────────────────
 
-  const ASIDES = {
-    transformer: 'The attention weights are random, seeded so they repeat.',
-    neural_network: 'The weights are random too: it shows the flow, not a trained model.',
-    rag_pipeline: 'The scatter is a 2-D sketch of a 1024-D space.',
-    recursion: 'The deepest call returns first.',
-  };
+  // These two scenes draw made-up weights, so the caption says so
+  const NOTES = { transformer: 'example weights', neural_network: 'example weights' };
   const reel = { scene: 0, frame: 0, timer: null };
   const tabs = $('reel-tabs');
   const scrub = $('scrub');
@@ -273,7 +242,7 @@
     const s = S.scenes[reel.scene], f = s.frames[reel.frame], img = $('frame');
     img.src = f.src; img.width = f.w; img.height = f.h;
     img.alt = `${s.title}, step ${reel.frame + 1}: ${f.caption.split('\n')[0]}`;
-    $('caption').textContent = f.caption;
+    $('caption').textContent = f.caption.split('\n')[0].replace(/:$/, '') + (NOTES[s.key] ? ` (${NOTES[s.key]})` : '');
     scrub.value = reel.frame;
     $('step').textContent = `${reel.frame + 1} / ${s.frames.length}`;
   }
@@ -294,12 +263,23 @@
     reel.scene = i; reel.frame = 0;
     [...tabs.children].forEach((b, j) => { b.setAttribute('aria-selected', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
     scrub.max = S.scenes[i].frames.length - 1;
-    $('aside').textContent = ASIDES[S.scenes[i].key] || '';
     S.scenes[i].frames.forEach((f) => { const im = new Image(); im.src = f.src; });
     drawFrame();
   }
   scrub.addEventListener('input', () => { stop(); reel.frame = Number(scrub.value); drawFrame(); });
   $('play').addEventListener('click', () => (reel.timer ? stop() : play()));
+
+  // ── Copy the clone command ─────────────────────────────────────────────────
+
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('run').textContent);
+      $('copy').textContent = 'Copied';
+      setTimeout(() => { $('copy').textContent = 'Copy'; }, 1600);
+    } catch (e) {
+      getSelection().selectAllChildren($('run'));
+    }
+  });
 
   // ── Scenes: tell the sky where we are, and mark the bar ────────────────────
 
@@ -323,7 +303,6 @@
   function update() {
     const r = assess();
     renderCheck(r);
-    renderPrompt(r);
     window.synapseState = { topic: state.topic, prereqs: r.prereqs, gaps: r.gaps, keys: MAP[state.topic].key_concepts };
     emit('synapse:state', window.synapseState);
     if (!$('q').value.trim() || !window.synapseAsk || !window.synapseAsk.matched.length) ask();
@@ -331,7 +310,7 @@
 
   // One orchestrated opening: the words settle as the sky brightens
   if (window.gsap && !reduced.matches) {
-    window.gsap.from('.col.hero > *', { y: 22, autoAlpha: 0, duration: 0.9, ease: 'power3.out', stagger: 0.12, delay: 0.35 });
+    window.gsap.from('.hero .title > *', { y: 22, autoAlpha: 0, duration: 0.9, ease: 'power3.out', stagger: 0.12, delay: 0.35 });
   }
 
   setTopic(state.topic);

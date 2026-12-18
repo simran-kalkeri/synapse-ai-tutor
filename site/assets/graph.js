@@ -205,7 +205,7 @@ if (renderer) {
     } else {
       nodes.forEach((n, i) => { if (n.topic) { roles[i] = 'topic'; if ((sc === 'hero' || sc === 'built') && innerWidth >= 1000) labelKind[n.id] = 'topic'; } });
     }
-    dim = sc === 'modes' || sc === 'visual' ? 0.55 : sc === 'built' ? 0.25 : 0;
+    dim = sc === 'visual' ? 0.9 : 0;
     const quiet = sc === 'check' || sc === 'ask';
     roles.forEach((r, i) => {
       const c = {
@@ -251,11 +251,12 @@ if (renderer) {
     visual: { dist: 5.2, pitch: 0.42 },
     built: { dist: 4.8, pitch: 0.2 },
   };
-  // The text column is always on the left, so the map sits to its right
+  // Titles sit top-left and the dock along the bottom, so the map keeps the
+  // middle. Only the hero, which has no dock, pushes it right. +x right, +y down.
   function shiftFor(sc) {
     const wide = innerWidth >= 1000;
-    if (sc === 'visual') return wide ? { x: 0.12, y: 0 } : { x: 0, y: 0 };
-    return wide ? { x: 0.2, y: 0 } : { x: 0, y: 0.22 };
+    if (sc === 'hero') return wide ? { x: 0.22, y: 0 } : { x: 0, y: -0.2 };
+    return wide ? { x: 0.1, y: -0.03 } : { x: 0, y: -0.08 };
   }
 
   let morph = null;
@@ -264,7 +265,9 @@ if (renderer) {
     const to = layoutFor(focus);
     const preset = PRESETS[view.scene] || PRESETS.hero;
     const sh = shiftFor(view.scene);
-    const target = { dist: preset.dist, pitch: preset.pitch, shiftX: sh.x, shiftY: sh.y };
+    // On a phone a close-up needs more room to fit its labels
+    const close = innerWidth < 1000 && (view.scene === 'check' || view.scene === 'ask') ? 1.5 : 1;
+    const target = { dist: preset.dist * close, pitch: preset.pitch, shiftX: sh.x, shiftY: sh.y };
     if (morph) morph.kill();
     if (!animate || !gsap || reduced.matches) {
       to.forEach((v, i) => P[i].copy(v));
