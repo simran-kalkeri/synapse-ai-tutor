@@ -80,26 +80,31 @@ def generate_frames(payload: dict) -> list:
             "caption": f"📞 {call} pushed to call stack   depth={len(stack)}",
         })
 
-    # Compute return values
+    # Compute return values. rev_stack[j] is the call op(j): the deepest call,
+    # op(0), sits on top of the stack and returns first.
     if op == "factorial":
-        vals = {0: 1}
+        vals = [1]
         for i in range(1, n + 1):
-            vals[i] = i * vals[i - 1]
-        rmap = {j: vals[n - j] for j in range(len(calls))}
+            vals.append(i * vals[i - 1])
+        steps = {0: f"{op}(0) = 1 (base case)"}
+        steps.update({j: f"{op}({j}) = {j} × {op}({j - 1}) = {j} × {vals[j - 1]} = {vals[j]}"
+                      for j in range(1, n + 1)})
     else:  # fibonacci
-        fibs = [0, 1] + [0] * max(0, n - 1)
+        vals = [0, 1][: n + 1]
         for i in range(2, n + 1):
-            fibs[i] = fibs[i - 1] + fibs[i - 2]
-        rmap = {j: fibs[n - j] for j in range(len(calls))}
+            vals.append(vals[i - 1] + vals[i - 2])
+        steps = {j: f"{op}({j}) = {vals[j]} (base case)" for j in range(min(2, n + 1))}
+        steps.update({j: f"{op}({j}) = {op}({j - 1}) + {op}({j - 2}) = {vals[j - 1]} + {vals[j - 2]} = {vals[j]}"
+                      for j in range(2, n + 1)})
 
     rev_stack = list(reversed(stack))
     accum = {}
     for j in range(len(rev_stack)):
-        accum[j] = rmap[j]
+        accum[j] = vals[j]
         frames.append({
             "image": _draw_stack(rev_stack, j, True, dict(accum),
-                                 f"Returning — {rev_stack[j]} = {rmap[j]}"),
-            "caption": f"↩️  {rev_stack[j]} = {rmap[j]} returned",
+                                 f"Returning — {rev_stack[j]} = {vals[j]}"),
+            "caption": f"↩️  {steps[j]} returned",
         })
 
     return frames

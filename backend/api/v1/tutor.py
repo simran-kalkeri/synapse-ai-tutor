@@ -96,7 +96,8 @@ async def _stream_tutor_response(
             chunks = []
             if rag_pipeline and rag_pipeline.is_ready:
                 try:
-                    chunks = rag_pipeline.graph_rag_search(question, topic, k=5)
+                    # graph_rag_search returns a dict; the passages are under "chunks"
+                    chunks = rag_pipeline.graph_rag_search(question, topic, k=5).get("chunks", [])
                     if not chunks:
                         chunks = rag_pipeline.search(question, k=5)
                 except Exception:

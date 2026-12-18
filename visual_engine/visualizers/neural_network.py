@@ -29,7 +29,8 @@ def _fig_to_pil(fig) -> Image.Image:
 def _positions(arch):
     pos = {}
     for l, sz in enumerate(arch):
-        ys = np.linspace(-(sz - 1) / 2, (sz - 1) / 2, sz)
+        # node 0 at the top, so the drawing reads in the same order as the captions
+        ys = np.linspace((sz - 1) / 2, -(sz - 1) / 2, sz)
         for ni, y in enumerate(ys):
             pos[(l, ni)] = (l * 2.5, y)
     return pos
@@ -75,8 +76,8 @@ def _draw(arch, names, active, activations, title) -> Image.Image:
         ax.add_patch(circle)
 
         if val > 0.01 and (is_a or is_d):
-            ax.text(x, y, f"{val:.1f}", ha="center", va="center",
-                    fontsize=7, color="white", fontweight="bold",
+            ax.text(x, y, f"{val:.2f}", ha="center", va="center",
+                    fontsize=6.5, color="white", fontweight="bold",
                     fontfamily="monospace", zorder=3)
 
     # Labels
@@ -90,8 +91,12 @@ def _draw(arch, names, active, activations, title) -> Image.Image:
         ax.text(x, -(sz - 1) / 2 - 0.6, f"{sz} nodes", ha="center",
                 fontsize=8, color="#6b7280", fontfamily="monospace")
 
+    # autoscale() ignores text, so set limits that leave room for the layer names
+    # and node counts; otherwise the tallest layer's name runs into the title.
+    half = (max(arch) - 1) / 2
+    ax.set_xlim(-1.0, (nl - 1) * 2.5 + 1.0)
+    ax.set_ylim(-half - 1.1, half + 1.3)
     ax.set_aspect("equal")
-    ax.autoscale()
     ax.set_title(title, color=TEXT, fontsize=11, fontfamily="monospace", pad=10)
     return _fig_to_pil(fig)
 
@@ -141,8 +146,8 @@ def generate_frames(payload: dict) -> list:
     # Softmax on output
     out_l = len(arch) - 1
     out_v = [activations.get((out_l, i), 0.0) for i in range(arch[out_l])]
-    total = sum(out_v) or 1
-    sm = [round(v / total, 3) for v in out_v]
+    exps = np.exp(np.array(out_v) - max(out_v))
+    sm = [round(float(e), 3) for e in exps / exps.sum()]
     frames.append({
         "image": _draw(arch, names, out_l, dict(activations), "Output: Softmax"),
         "caption": ("🎯 Softmax Output:\n"

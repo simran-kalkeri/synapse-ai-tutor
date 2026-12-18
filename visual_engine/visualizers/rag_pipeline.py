@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
 import io
+import textwrap
 from PIL import Image
 
 DARK = "#F9FAFB"
@@ -98,14 +99,14 @@ def _context_assembly(query, docs, answer, show_answer) -> Image.Image:
     fig.patch.set_facecolor(DARK)
     ax.set_facecolor(DARK)
     ax.axis("off")
-    ax.text(0.5, 5.1, "Query", ha="center", fontsize=9, color=BLUE,
+    ax.text(0.1, 5.1, "Query", ha="left", fontsize=9, color=BLUE,
             fontfamily="monospace", fontweight="bold")
     ax.add_patch(mpatches.FancyBboxPatch((0.1, 4.5), 8.8, 0.5,
                                           boxstyle="round,pad=0.05", linewidth=2,
                                           edgecolor=BLUE, facecolor=BLUE + "22"))
-    ax.text(4.5, 4.75, f"❓ {query[:70]}", ha="center", va="center",
+    ax.text(4.5, 4.75, query[:70], ha="center", va="center",
             fontsize=9, color=TEXT, fontfamily="monospace")
-    ax.text(0.5, 4.15, "Retrieved Context", ha="center", fontsize=9,
+    ax.text(0.1, 4.15, "Retrieved Context", ha="left", fontsize=9,
             color=TEAL, fontfamily="monospace", fontweight="bold")
     for i, doc in enumerate(docs[:3]):
         y = 3.5 - i * 0.75
@@ -113,17 +114,17 @@ def _context_assembly(query, docs, answer, show_answer) -> Image.Image:
         ax.add_patch(mpatches.FancyBboxPatch((0.1, y - 0.3), 8.8, 0.55,
                                               boxstyle="round,pad=0.04", linewidth=1.5,
                                               edgecolor=col, facecolor=col + "22"))
-        ax.text(4.5, y, f"📄 Doc {i+1}: {doc[:65]}{'...' if len(doc)>65 else ''}",
+        ax.text(4.5, y, f"Doc {i+1}: {doc[:65]}{'...' if len(doc)>65 else ''}",
                 ha="center", va="center", fontsize=8, color=TEXT, fontfamily="monospace")
     ax.annotate("", xy=(4.5, 1.35), xytext=(4.5, 1.75),
                 arrowprops=dict(arrowstyle="->", color=PINK, lw=2.5))
-    ax.text(4.5, 1.55, "LLM", ha="center", fontsize=9, color=PINK,
+    ax.text(4.75, 1.55, "LLM", ha="left", va="center", fontsize=9, color=PINK,
             fontfamily="monospace", fontweight="bold")
     if show_answer:
         ax.add_patch(mpatches.FancyBboxPatch((0.1, 0.2), 8.8, 0.95,
                                               boxstyle="round,pad=0.05", linewidth=2,
                                               edgecolor=GREEN, facecolor=GREEN + "22"))
-        ax.text(4.5, 0.67, f"✅ {answer[:80]}", ha="center", va="center",
+        ax.text(4.5, 0.67, textwrap.fill(answer[:160], 72), ha="center", va="center",
                 fontsize=9, color=TEXT, fontfamily="monospace")
     ax.set_xlim(0, 9)
     ax.set_ylim(0, 5.5)
@@ -154,18 +155,18 @@ def generate_frames(payload: dict) -> list:
         {"image": _pipeline(0),
          "caption": f"❓ Step 1: User Query\n   '{query}'"},
         {"image": _pipeline(1),
-         "caption": "🔢 Step 2: Embedding Model\n   Query text → dense vector (e.g., 1536-dim)\n   Captures semantic meaning numerically."},
+         "caption": "🔢 Step 2: Embedding Model\n   Query text → dense vector (Synapse uses bge-large-en-v1.5, 1024 dims)\n   Captures semantic meaning numerically."},
         {"image": _vector_space(qv, dvs, [f"Doc {i+1}" for i in range(len(docs))], k=2),
-         "caption": "🔍 Step 3: Vector Search\n   Cosine similarity between query & doc embeddings.\n   ⭐=query  🟢=top-K retrieved docs"},
+         "caption": "🔍 Step 3: Vector Search\n   The docs whose embeddings sit closest to the query are retrieved.\n   ⭐=query  🟢=top-K retrieved docs (2-D sketch of a 1024-D space)"},
         {"image": _pipeline(3),
          "caption": ("📄 Step 4: Top-K Retrieved\n"
                      + "\n".join(f"   Doc {i+1}: {docs[i][:55]}..." for i in range(min(3, len(docs)))))},
         {"image": _context_assembly(query, docs, answer, False),
          "caption": "🧠 Step 5: Prompt Assembly\n   [System] + [Context] + [Query] → LLM input"},
         {"image": _pipeline(4),
-         "caption": "🤖 Step 5: LLM Generation\n   LLM reads context + query and generates a grounded response."},
+         "caption": "🤖 Step 6: LLM Generation\n   LLM reads context + query and generates a grounded response."},
         {"image": _context_assembly(query, docs, answer, True),
-         "caption": f"✅ Step 6: Final Answer\n   '{answer}'\n   Grounded in retrieved docs — no hallucination."},
+         "caption": f"✅ Step 7: Final Answer\n   '{answer}'\n   Grounded in the retrieved docs, so each claim can be checked against a source."},
         {"image": _pipeline(5),
          "caption": "🎉 RAG Complete!\n   Query → Embed → Search → Retrieve → Augment → Generate\n   Grounds LLMs in real, up-to-date knowledge."},
     ]

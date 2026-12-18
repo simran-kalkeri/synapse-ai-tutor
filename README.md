@@ -343,10 +343,16 @@ GET /health
 
 ## Testing
 
-Backend tests live in `backend/tests/` (login success and failure via FastAPI's `TestClient`):
+Tests for assessment saving, the tutor's GraphRAG hand-off and the Visual Engine live in `tests/`. They need no database, API key or search index:
 
 ```bash
-pip install pytest
+pip install pytest fastapi httpx pydantic-settings "python-jose[cryptography]" numpy matplotlib pillow networkx
+pytest tests
+```
+
+Login tests live in `backend/tests/` (success and failure via FastAPI's `TestClient`):
+
+```bash
 pytest backend/tests
 ```
 
@@ -403,7 +409,7 @@ Based on the open items in `improvements.txt`, `docker-compose.pg.yml` and `LEGA
 - [ ] **Background worker:** implement `workers/celery_app.py` for TTS, notes and embedding jobs.
 - [ ] **Consolidate duplicates:** keep one LLM client and one RAG implementation (`synapse_ai_tutor/backend/` vs `synapse_ai_tutor/ai/`).
 - [ ] **Frontend polish:** make the tutor's provider toggle work, implement the whiteboard's "Ask AI" button, add token refresh on hydrate, and type the API responses.
-- [ ] **Broader test coverage** for the tutor, assessment and RAG routes.
+- [ ] **Broader test coverage:** route-level tests for RAG search, notes and roadmaps, and tests for the React app.
 - [ ] **More visuals:** CNN, GAN and diffusion-model visualizers.
 - [ ] **Multi-language** voice narration and LLM responses.
 - [ ] Retire the legacy Streamlit UI once all its features are available in React.

@@ -117,7 +117,9 @@ def update_assessment_score(username: str, topic: str, score: int, max_score: in
     td["score"] = score
     td["max_score"] = max_score
     td["level"] = level
-    td["knowledge_gaps"] = knowledge_gaps or td.get("knowledge_gaps", [])
+    # An empty list means "no gaps any more", so only fall back when nothing was passed
+    if knowledge_gaps is not None:
+        td["knowledge_gaps"] = knowledge_gaps
 
     # Compute mastery as 0–100 percentage of max_score
     td["mastery"] = int((score / max_score) * 100) if max_score > 0 else 0

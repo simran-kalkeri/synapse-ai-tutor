@@ -51,6 +51,48 @@ def _build_question(q: dict, idx: int, topic: str) -> AssessmentQuestion:
     )
 
 
+def _score_and_save(username: str, topic: str, questions: list, answers: list) -> dict:
+    """Score an attempt, work out mastery and gaps, and save it to the learner's profile.
+
+    Results go to the JSON progress store (backend/progress_tracker.py), which is
+    what the dashboard, profile, roadmap and tutor all read from.
+    """
+    from backend.assessment import calculate_score  # type: ignore
+    from backend.gap_detector import detect_knowledge_gaps  # type: ignore
+    from backend.progress_tracker import get_mastery_scores, update_assessment_score  # type: ignore
+
+    result = calculate_score(answers, questions)
+    max_score = result.get("max_score") or 30
+    mastery = int(result["score"] / max_score * 100)
+
+    # Gaps use this attempt's mastery plus what the learner has shown on related
+    # topics they've actually been assessed on, the rules the tutor and roadmap use.
+    mastery_scores = {
+        t: s for t, s in get_mastery_scores(username).items()
+        if s.get("level", "Not Assessed") != "Not Assessed"
+    }
+    mastery_scores[topic] = {"mastery": mastery, "level": result["level"]}
+    gaps = detect_knowledge_gaps(topic, mastery_scores)["gaps"]
+
+    update_assessment_score(
+        username=username,
+        topic=topic,
+        score=result["score"],
+        max_score=max_score,
+        level=result["level"],
+        knowledge_gaps=gaps,
+    )
+
+    result["mastery"] = mastery
+    result["knowledge_gaps"] = gaps
+    result["mistakes"] = [
+        q.get("question", "")
+        for i, q in enumerate(questions)
+        if i >= len(answers) or answers[i] != q.get("correct_index")
+    ]
+    return result
+
+
 @router.get("/start/{topic}", response_model=AssessmentStartResponse, summary="Generate 15Q assessment")
 async def start_assessment(topic: str, username: str = Depends(get_username)):
     """Generate a 15-question assessment (5 Easy / 5 Intermediate / 5 Hard) for the topic."""
@@ -98,40 +140,17 @@ async def submit_assessment(body: AssessmentSubmitRequest, username: str = Depen
         raise HTTPException(status_code=404, detail="Assessment session not found")
 
     loop = asyncio.get_event_loop()
-
-    def _score():
-        from backend.assessment import calculate_score  # type: ignore
-        questions    = session["questions"]
-        answers_map  = {a.question_id: a.selected_option for a in body.answers}
-        answers_list = [answers_map.get(i, -1) for i in range(len(questions))]
-        return calculate_score(answers_list, questions)
+    topic = session["topic"]
+    questions = session["questions"]
+    answers_map = {a.question_id: a.selected_option for a in body.answers}
+    answers_list = [answers_map.get(i, -1) for i in range(len(questions))]
 
     try:
-        result_raw = await loop.run_in_executor(None, _score)
+        result_raw = await loop.run_in_executor(
+            None, _score_and_save, username, topic, questions, answers_list
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Scoring failed: {e}")
-
-    # Persist assessment result to PostgreSQL
-    try:
-        from synapse_ai_tutor.storage.database import get_session
-        from synapse_ai_tutor.storage.repositories.pg_repos import PGUserRepository, PGProgressRepository
-        async with get_session() as session:
-            user_repo = PGUserRepository(session)
-            user = await user_repo.get_by_username(username)
-            if not user:
-                raise HTTPException(status_code=404, detail="User not found")
-            progress_repo = PGProgressRepository(session)
-            await progress_repo.add_assessment(
-                user_id=user.id,
-                topic=body.topic,
-                score=result_raw.get("score", 0),
-                max_score=result_raw.get("max_score", 0),
-                level=result_raw.get("level", "Beginner"),
-                knowledge_gaps=result_raw.get("knowledge_gaps", []),
-            )
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).error(f"Failed to persist assessment: {e}")
 
     # Clean up session from disk
     sessions = _load_sessions()
@@ -139,7 +158,7 @@ async def submit_assessment(body: AssessmentSubmitRequest, username: str = Depen
     _save_sessions(sessions)
 
     return AssessmentResult(
-        topic=body.topic,
+        topic=topic,
         score=result_raw.get("score", 0),
         max_score=result_raw.get("max_score", 30),
         percentage=result_raw.get("percentage", 0),
@@ -162,7 +181,7 @@ async def get_history(username: str = Depends(get_username)):
         for topic, data in profile.items():
             for attempt in data.get("assessment_history", []):
                 history.append({"topic": topic, **attempt})
-        history.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
+        history.sort(key=lambda x: x.get("date", ""), reverse=True)
         return {"history": history}
     except Exception:
         return {"history": []}

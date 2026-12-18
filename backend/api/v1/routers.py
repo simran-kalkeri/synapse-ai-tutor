@@ -354,11 +354,14 @@ async def rag_search(body: dict, username: str = Depends(get_username), rag_pipe
     loop = asyncio.get_event_loop()
     def _search():
         if method == "graph" and topic:
-            return rag_pipeline.graph_rag_search(query, topic, k=5)
-        return rag_pipeline.search(query, k=5)
+            # graph_rag_search returns a dict; the passages are under "chunks"
+            result = rag_pipeline.graph_rag_search(query, topic, k=5)
+            return result.get("chunks", []), result.get("expanded_query", query)
+        return rag_pipeline.search(query, k=5), query
 
-    chunks = await loop.run_in_executor(None, _search)
-    return {"chunks": chunks[:5], "query": query, "method": method, "ready": True}
+    chunks, expanded_query = await loop.run_in_executor(None, _search)
+    return {"chunks": chunks[:5], "query": query, "expanded_query": expanded_query,
+            "method": method, "ready": True}
 
 
 @rag_router.get("/status")
