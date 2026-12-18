@@ -1,8 +1,5 @@
-// Synapse project site.
-// Everything here mirrors the project's own code, read from it by
-// site/build_data.py: scoring (assessment.py), gaps (gap_detector.py), query
-// expansion (knowledge_graph.expand_query), model routing (ai/llm/router.py)
-// and the explain modes (llm_client.py).
+// Synapse project site. The numbers and names come from data.js, which
+// site/build_data.py writes from the project's own code.
 (function () {
   'use strict';
 
@@ -10,311 +7,234 @@
   const MAP = S.prerequisites;
   const TOPICS = Object.keys(MAP);
   const $ = (id) => document.getElementById(id);
-  const list = (xs) => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const emit = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
+  const root = document.documentElement;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   // ── Light and dark ─────────────────────────────────────────────────────────
 
-  const themeBtn = $('theme');
   function syncTheme() {
-    const light = document.documentElement.dataset.theme === 'light';
-    themeBtn.setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
-    document.querySelector('meta[name="theme-color"]').content = light ? '#eef1f8' : '#070b1c';
+    const light = root.dataset.theme === 'light';
+    $('theme').setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
+    document.querySelector('meta[name="theme-color"]').content = light ? '#f5f7fc' : '#0a0f24';
   }
-  themeBtn.addEventListener('click', () => {
-    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('synapse-theme', next); } catch (e) { /* private mode */ }
+  $('theme').addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('synapse-theme', root.dataset.theme); } catch (e) { /* private mode */ }
     syncTheme();
-    emit('synapse:theme', next);
+    readInks();
+    draw();
   });
   syncTheme();
 
-  // ── The check ──────────────────────────────────────────────────────────────
-
-  const TIERS = [
-    { key: 'easy', name: 'Easy' },
-    { key: 'intermediate', name: 'Medium' },
-    { key: 'hard', name: 'Hard' },
-  ];
-  const state = {
-    topic: 'Transformers',
-    right: { easy: [1, 1, 1, 1, 1], intermediate: [1, 1, 1, 1, 0], hard: [1, 1, 0, 0, 0] },
-    mode: 'college',
-  };
-  try {
-    const asked = new URLSearchParams(location.search).get('topic');
-    if (asked && MAP[asked]) state.topic = asked;
-  } catch (e) { /* ignore */ }
-
-  // calculate_score, get_level_from_raw and detect_knowledge_gaps for one topic
-  function assess() {
-    const pts = TIERS.reduce((s, t) => s + state.right[t.key].filter(Boolean).length * S.weights[t.key], 0);
-    const level = S.levels[pts];
-    const mastery = Math.trunc((pts / S.maxScore) * 100);
-    const prereqs = MAP[state.topic].prerequisites;
-    const gaps = mastery < 50 ? prereqs.slice() : mastery < 75 ? prereqs.slice(0, 3) : [];
-    return { pts, level, mastery, prereqs, gaps };
+  // A row of buttons where one is chosen; arrow keys move along it
+  function choices(box, names, role, state, pick) {
+    const choose = (i) => {
+      [...box.children].forEach((b, j) => { b.setAttribute(state, String(i === j)); b.tabIndex = i === j ? 0 : -1; });
+      pick(i);
+    };
+    names.forEach((name, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = name;
+      b.setAttribute('role', role);
+      b.addEventListener('click', () => choose(i));
+      b.addEventListener('keydown', (e) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const n = (i + step + names.length) % names.length;
+        choose(n);
+        box.children[n].focus();
+      });
+      box.append(b);
+    });
+    return choose;
   }
 
-  const topicSelect = $('topic');
-  TOPICS.forEach((t) => {
-    const o = document.createElement('option');
-    o.value = o.textContent = t;
-    topicSelect.append(o);
-  });
-  topicSelect.addEventListener('change', () => setTopic(topicSelect.value));
-  function setTopic(t) {
-    state.topic = t;
-    topicSelect.value = t;
-    try {
-      const url = new URL(location.href);
-      url.searchParams.set('topic', t);
-      history.replaceState(null, '', url);
-    } catch (e) { /* ignore */ }
-    update();
-  }
+  // ── The concept map ────────────────────────────────────────────────────────
 
-  const grid = $('grid');
-  TIERS.forEach((t) => {
+  const canvas = $('map'), ctx = canvas.getContext('2d');
+  const nodes = S.graph3d.nodes, edges = S.graph3d.edges;
+  const near = nodes.map(() => new Set());
+  edges.forEach(([a, b]) => { near[a].add(b); near[b].add(a); });
+  const idle = [$('map-name').textContent, $('map-note').textContent];
+  // look at it from its widest side, and sway a little around that
+  const wide = [...Array(60).keys()].map((i) => (i * Math.PI) / 60).map((t) => {
+    const xs = nodes.map(({ p }) => p[0] * Math.cos(t) + p[2] * Math.sin(t));
+    return [Math.max(...xs) - Math.min(...xs), t];
+  }).sort((a, b) => b[0] - a[0])[0][1];
+  const SWAY = 0.22;
+  let W = 0, H = 0, turn = wide, hover = -1, ink = {}, spots = [], visible = true, last = 0, clock = 0;
+
+  function readInks() {
+    const css = getComputedStyle(root);
+    for (const k of ['ink', 'ink-2', 'line', 'card']) ink[k] = css.getPropertyValue('--' + k).trim();
+  }
+  function size() {
+    const r = canvas.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    canvas.width = W * d; canvas.height = H * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    draw();
+  }
+  function draw() {
+    if (!W) return;
+    ctx.clearRect(0, 0, W, H);
+    const c = Math.cos(turn), s = Math.sin(turn);
+    const flat = nodes.map(({ p: [x, y, z] }) => [x * c + z * s, -y, z * c - x * s]);
+    const fit = (k, room) => {
+      const v = flat.map((p) => p[k]), lo = Math.min(...v), hi = Math.max(...v);
+      return (n) => room / 2 + ((n - (lo + hi) / 2) / (hi - lo)) * (room - 2 * Math.max(26, room * 0.07));
+    };
+    const fx = fit(0, W), fy = fit(1, H);
+    spots = flat.map(([x, y, z]) => [fx(x), fy(y), z]);
+    const lit = (i) => hover < 0 || i === hover || near[hover].has(i);
+
+    ctx.lineWidth = 1;
+    edges.forEach(([a, b]) => {
+      const on = hover >= 0 && (a === hover || b === hover);
+      ctx.globalAlpha = on ? 1 : hover < 0 ? 0.32 : 0.1;
+      ctx.strokeStyle = on ? ink.line : ink['ink-2'];
+      ctx.beginPath(); ctx.moveTo(spots[a][0], spots[a][1]); ctx.lineTo(spots[b][0], spots[b][1]); ctx.stroke();
+    });
+    nodes.forEach((n, i) => {
+      ctx.globalAlpha = lit(i) ? 1 : 0.25;
+      ctx.fillStyle = n.topic || i === hover ? ink.ink : ink.line;
+      ctx.beginPath(); ctx.arc(spots[i][0], spots[i][1], (n.topic ? 6 : 3.4) + spots[i][2], 0, 7); ctx.fill();
+    });
+
+    // names: the ten topics, or whatever the pointed-at concept connects to
+    const small = W < 420;
+    const named = nodes.map((n, i) => i).filter((i) => (hover < 0 ? nodes[i].topic : lit(i)))
+      .sort((a, b) => (b === hover) - (a === hover) || nodes[b].topic - nodes[a].topic || spots[b][2] - spots[a][2]);
+    const taken = [];
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    named.forEach((i) => {
+      const n = nodes[i];
+      ctx.font = `${n.topic || i === hover ? 640 : 500} ${small ? 12 : 14}px "Bricolage Grotesque", system-ui, sans-serif`;
+      const w = ctx.measureText(n.id).width, h = small ? 14 : 17;
+      const x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, spots[i][0]));
+      const y = spots[i][1] < 26 ? spots[i][1] + 22 : spots[i][1] - 11;
+      if (taken.some((t) => Math.abs(t[0] - x) < (t[2] + w) / 2 + 6 && Math.abs(t[1] - y) < h)) return;
+      taken.push([x, y, w]);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 4; ctx.strokeStyle = ink.card; ctx.strokeText(n.id, x, y);
+      ctx.fillStyle = ink.ink; ctx.fillText(n.id, x, y);
+    });
+    ctx.globalAlpha = 1;
+  }
+  function point(e) {
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = -1, d = 26;
+    spots.forEach((p, i) => { const q = Math.hypot(p[0] - x, p[1] - y); if (q < d) { d = q; best = i; } });
+    if (best === hover) return;
+    hover = best;
+    const n = hover < 0 ? 0 : near[hover].size;
+    $('map-name').textContent = hover < 0 ? idle[0] : nodes[hover].id;
+    $('map-note').textContent = hover < 0 ? idle[1] : `Connects to ${n} ${n === 1 ? 'concept' : 'concepts'}`;
+    draw();
+  }
+  canvas.addEventListener('pointermove', point);
+  canvas.addEventListener('pointerdown', point);
+  canvas.addEventListener('pointerleave', () => point({ clientX: -999, clientY: -999 }));
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(canvas);
+  new ResizeObserver(size).observe(canvas);
+  function spin(now) {
+    if (visible && hover < 0 && !still.matches) { clock += Math.min(now - last, 50); turn = wide + SWAY * Math.sin(clock / 5200); draw(); }
+    last = now;
+    requestAnimationFrame(spin);
+  }
+  readInks();
+  size();
+  if (document.fonts) document.fonts.ready.then(draw);
+  requestAnimationFrame(spin);
+
+  // ── Find your gaps: scoring from assessment.py and gap_detector.py ─────────
+
+  const TIERS = [['easy', 'Easy'], ['intermediate', 'Medium'], ['hard', 'Hard']];
+  const right = { easy: [1, 1, 1, 1, 1], intermediate: [1, 1, 1, 1, 0], hard: [1, 1, 0, 0, 0] };
+  let topic = 'Transformers';
+
+  TIERS.forEach(([key, name]) => {
     const row = document.createElement('div');
     row.className = 'row';
-    const w = S.weights[t.key];
-    row.innerHTML = `<p class="row-name" title="${w} ${w === 1 ? 'point' : 'points'} each">${t.name}</p>`;
-    const dots = document.createElement('div');
-    dots.className = 'dots';
-    state.right[t.key].forEach((on, i) => {
-      const lab = document.createElement('label');
-      lab.className = 'dot';
-      lab.innerHTML = `<input type="checkbox" aria-label="${t.name} question ${i + 1} answered right"${on ? ' checked' : ''}><span></span>`;
-      lab.querySelector('input').addEventListener('change', (e) => {
-        state.right[t.key][i] = e.target.checked ? 1 : 0;
-        update();
-      });
-      dots.append(lab);
+    row.innerHTML = `<p>${name}</p>`;
+    right[key].forEach((on, i) => {
+      const dot = document.createElement('label');
+      dot.className = 'dot';
+      dot.innerHTML = `<input type="checkbox" aria-label="${name} question ${i + 1}"${on ? ' checked' : ''}><span></span>`;
+      dot.firstChild.addEventListener('change', (e) => { right[key][i] = e.target.checked ? 1 : 0; check(); });
+      row.append(dot);
     });
-    row.append(dots);
-    grid.append(row);
+    $('grid').append(row);
   });
 
-  // The map shows which prerequisites are which; the dock only counts them
-  function renderCheck(r) {
-    const known = r.prereqs.filter((p) => !r.gaps.includes(p));
-    $('pts').textContent = r.pts;
-    $('level').textContent = r.level;
-    $('n-gaps').textContent = r.gaps.length ? `${r.gaps.length} to review` : '';
-    $('n-known').textContent = known.length ? `${known.length} solid` : '';
-    $('says').textContent = `${r.pts} of 30, ${r.level}. To review: ${list(r.gaps) || 'nothing'}. Solid: ${list(known) || 'none yet'}.`;
+  function check() {
+    const pts = TIERS.reduce((sum, [k]) => sum + right[k].filter(Boolean).length * S.weights[k], 0);
+    const mastery = Math.trunc((pts / S.maxScore) * 100);
+    const before = MAP[topic].prerequisites;
+    const gaps = mastery < 50 ? before : mastery < 75 ? before.slice(0, 3) : [];
+    $('pts').textContent = pts;
+    $('level').textContent = S.levels[pts];
+    $('before').textContent = `Before ${topic}`;
+    $('prereqs').replaceChildren(...before.map((name) => {
+      const li = document.createElement('li'), tag = document.createElement('span');
+      const gap = gaps.includes(name);
+      li.className = gap ? 'gap' : '';
+      tag.textContent = gap ? 'Review' : 'Solid';
+      li.append(name, tag);
+      return li;
+    }));
+    $('says').textContent = `${pts} of 30, ${S.levels[pts]}. ${gaps.length ? 'Review ' + gaps.join(', ') : 'Nothing to review'}.`;
   }
+  choices($('topics'), TOPICS, 'radio', 'aria-checked', (i) => { topic = TOPICS[i]; check(); })(TOPICS.indexOf(topic));
 
-  // ── Ask: the map widens the search (expand_query) and the router picks a model
+  // ── The animations ─────────────────────────────────────────────────────────
 
-  const G = { out: new Map(), in: new Map() };
-  S.graph3d.nodes.forEach((n) => { G.out.set(n.id, []); G.in.set(n.id, []); });
-  S.graph3d.edges.forEach(([a, b]) => {
-    const A = S.graph3d.nodes[a].id, B = S.graph3d.nodes[b].id;
-    G.out.get(A).push(B);
-    G.in.get(B).push(A);
-  });
-  function descendants(n) {
-    const seen = new Set(), queue = [n];
-    while (queue.length) for (const m of G.out.get(queue.shift()) || []) if (!seen.has(m) && m !== n) { seen.add(m); queue.push(m); }
-    return seen;
-  }
-  function expandQuery(question, topic) {
-    const q = question.toLowerCase();
-    let matched = S.graph3d.nodes.map((n) => n.id).filter((id) => q.includes(id.toLowerCase()));
-    if (!matched.length) matched = [topic];
-    const neighbours = new Set();
-    for (const c of matched) {
-      descendants(c).forEach((d) => neighbours.add(d));
-      (G.in.get(c) || []).forEach((p) => neighbours.add(p));
-    }
-    matched.forEach((m) => neighbours.delete(m));
-    neighbours.delete(topic);
-    return { matched, expansion: [...neighbours].slice(0, 8) };
-  }
-
-  const R = S.routing;
-  const PAT = Object.fromEntries(Object.entries(R.patterns).map(([k, v]) => [k, new RegExp(v, 'i')]));
-  function classify(q) {
-    const text = q.trim();
-    if (PAT.DEEP_RESEARCH_PATTERNS.test(text)) return 'deep_research';
-    if (PAT.CODE_PATTERNS.test(text)) return 'code';
-    if (PAT.MATH_PATTERNS.test(text)) return 'math';
-    const words = text.split(/\s+/).filter(Boolean).length;
-    if (PAT.SIMPLE_PATTERNS.test(text) && words <= R.simpleMaxWords) return 'simple';
-    return 'complex';
-  }
-
-  function ask() {
-    const q = $('q').value;
-    $('tries').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.q === q)));
-    if (!q.trim()) {
-      $('n-expand').textContent = $('a-model').textContent = $('found').textContent = '';
-      emit('synapse:ask', (window.synapseAsk = { matched: [], expansion: [] }));
-      return;
-    }
-    const x = expandQuery(q, state.topic);
-    const n = x.expansion.length;
-    $('n-expand').textContent = n ? `${n} related ${n === 1 ? 'idea' : 'ideas'}` : 'No related ideas';
-    $('a-model').textContent = R.models[classify(q)].split('/').pop();
-    $('found').textContent = `Found ${list(x.matched)}. Also searches ${list(x.expansion) || 'nothing more'}.`;
-    emit('synapse:ask', (window.synapseAsk = { matched: x.matched, expansion: x.expansion }));
-  }
-  $('q').addEventListener('input', ask);
-  $('tries').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $('q').value = b.dataset.q; ask(); }));
-
-  // ── Explain modes: the first sentence of each real instruction ─────────────
-
-  const MODE_NAMES = {
-    eli5: 'Like I’m five', high_school: 'High school', college: 'College',
-    researcher: 'Researcher', exam: 'Exam prep', interview: 'Interview',
-  };
-  const modeBox = $('mode-names');
-  const modeKeys = Object.keys(S.modes);
-  modeKeys.forEach((k) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'radio');
-    b.dataset.mode = k;
-    b.textContent = MODE_NAMES[k] || k;
-    b.addEventListener('click', () => setMode(k, true));
-    b.addEventListener('keydown', (e) => {
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      const next = modeKeys[(modeKeys.indexOf(k) + step + modeKeys.length) % modeKeys.length];
-      setMode(next, true);
-      modeBox.querySelector(`[data-mode="${next}"]`).focus();
-    });
-    modeBox.append(b);
-  });
-
-  let typing = 0;
-  function setMode(k, animate) {
-    state.mode = k;
-    modeBox.querySelectorAll('button').forEach((b) => {
-      const on = b.dataset.mode === k;
-      b.setAttribute('aria-checked', String(on));
-      b.tabIndex = on ? 0 : -1;
-    });
-    const quote = $('mode-quote');
-    const text = S.modes[k].split('. ')[0].replace(/\.?$/, '.');
-    cancelAnimationFrame(typing);
-    if (!animate || reduced.matches) quote.textContent = text;
-    else {
-      const start = performance.now();
-      const tick = (now) => {
-        const n = Math.ceil(text.length * Math.min(1, (now - start) / 650));
-        quote.textContent = text.slice(0, n);
-        if (n < text.length) typing = requestAnimationFrame(tick);
-      };
-      typing = requestAnimationFrame(tick);
-    }
-  }
-
-  // ── The Visual Engine reel ─────────────────────────────────────────────────
-
-  // These two scenes draw made-up weights, so the caption says so
+  // These two draw made-up weights, so the caption says so
   const NOTES = { transformer: 'example weights', neural_network: 'example weights' };
-  const reel = { scene: 0, frame: 0, timer: null };
-  const tabs = $('reel-tabs');
+  let scene = S.scenes[0], at = 0, timer = null;
   const scrub = $('scrub');
-  S.scenes.forEach((s, i) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'tab');
-    b.textContent = s.title;
-    b.addEventListener('click', () => selectReel(i));
-    b.addEventListener('keydown', (e) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      const n = (i + step + S.scenes.length) % S.scenes.length;
-      selectReel(n);
-      tabs.children[n].focus();
-    });
-    tabs.append(b);
-  });
-  function drawFrame() {
-    const s = S.scenes[reel.scene], f = s.frames[reel.frame], img = $('frame');
-    img.src = f.src; img.width = f.w; img.height = f.h;
-    img.alt = `${s.title}, step ${reel.frame + 1}: ${f.caption.split('\n')[0]}`;
-    $('caption').textContent = f.caption.split('\n')[0].replace(/:$/, '') + (NOTES[s.key] ? ` (${NOTES[s.key]})` : '');
-    scrub.value = reel.frame;
-    $('step').textContent = `${reel.frame + 1} / ${s.frames.length}`;
-  }
-  function stop() {
-    clearInterval(reel.timer); reel.timer = null;
-    $('play').setAttribute('aria-pressed', 'false'); $('play').setAttribute('aria-label', 'Play');
-  }
-  function play() {
-    if (reel.frame >= S.scenes[reel.scene].frames.length - 1) { reel.frame = 0; drawFrame(); }
-    $('play').setAttribute('aria-pressed', 'true'); $('play').setAttribute('aria-label', 'Pause');
-    reel.timer = setInterval(() => {
-      if (reel.frame >= S.scenes[reel.scene].frames.length - 1) return stop();
-      reel.frame += 1; drawFrame();
-    }, 2400);
-  }
-  function selectReel(i) {
-    stop();
-    reel.scene = i; reel.frame = 0;
-    [...tabs.children].forEach((b, j) => { b.setAttribute('aria-selected', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
-    scrub.max = S.scenes[i].frames.length - 1;
-    S.scenes[i].frames.forEach((f) => { const im = new Image(); im.src = f.src; });
-    drawFrame();
-  }
-  scrub.addEventListener('input', () => { stop(); reel.frame = Number(scrub.value); drawFrame(); });
-  $('play').addEventListener('click', () => (reel.timer ? stop() : play()));
 
-  // ── Copy the clone command ─────────────────────────────────────────────────
+  function show() {
+    const f = scene.frames[at], img = $('frame');
+    const text = f.caption.split('\n')[0].replace(/:$/, '');
+    img.src = f.src; img.width = f.w; img.height = f.h;
+    img.alt = `${scene.title}, step ${at + 1}: ${text}`;
+    $('caption').textContent = text + (NOTES[scene.key] ? ` (${NOTES[scene.key]})` : '');
+    scrub.value = at;
+    $('step').textContent = `${at + 1} / ${scene.frames.length}`;
+  }
+  function playing(on) {
+    clearInterval(timer);
+    timer = on ? setInterval(() => (at < scene.frames.length - 1 ? (at += 1, show()) : playing(false)), 2000) : null;
+    $('play').setAttribute('aria-pressed', String(on));
+    $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  }
+  $('play').addEventListener('click', () => {
+    if (!timer && at === scene.frames.length - 1) { at = 0; show(); }
+    playing(!timer);
+  });
+  scrub.addEventListener('input', () => { playing(false); at = Number(scrub.value); show(); });
+  choices($('reel-tabs'), S.scenes.map((s) => s.title), 'tab', 'aria-selected', (i) => {
+    playing(false);
+    scene = S.scenes[i];
+    // open on a full picture, not the blank first step
+    at = Math.floor(scene.frames.length * 0.6);
+    scrub.max = scene.frames.length - 1;
+    show();
+  })(0);
+
+  // ── Copy ───────────────────────────────────────────────────────────────────
 
   $('copy').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText($('run').textContent);
+      await navigator.clipboard.writeText($('cmd').textContent);
       $('copy').textContent = 'Copied';
       setTimeout(() => { $('copy').textContent = 'Copy'; }, 1600);
     } catch (e) {
-      getSelection().selectAllChildren($('run'));
+      getSelection().selectAllChildren($('cmd'));
     }
   });
-
-  // ── Scenes: tell the sky where we are, and mark the bar ────────────────────
-
-  const navLinks = [...document.querySelectorAll('.bar nav a')];
-  const sceneIO = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      if (!e.isIntersecting) return;
-      const name = e.target.dataset.scene;
-      window.synapseScene = name;
-      emit('synapse:scene', name);
-      navLinks.forEach((a) => {
-        if (a.getAttribute('href') === '#' + e.target.id) a.setAttribute('aria-current', 'true');
-        else a.removeAttribute('aria-current');
-      });
-    });
-  }, { rootMargin: '-48% 0px -48% 0px' });
-  document.querySelectorAll('[data-scene]').forEach((s) => sceneIO.observe(s));
-
-  // ── Everything that follows the sheet ──────────────────────────────────────
-
-  function update() {
-    const r = assess();
-    renderCheck(r);
-    window.synapseState = { topic: state.topic, prereqs: r.prereqs, gaps: r.gaps, keys: MAP[state.topic].key_concepts };
-    emit('synapse:state', window.synapseState);
-    if (!$('q').value.trim() || !window.synapseAsk || !window.synapseAsk.matched.length) ask();
-  }
-
-  // One orchestrated opening: the words settle as the sky brightens
-  if (window.gsap && !reduced.matches) {
-    window.gsap.from('.hero .title > *', { y: 22, autoAlpha: 0, duration: 0.9, ease: 'power3.out', stagger: 0.12, delay: 0.35 });
-  }
-
-  setTopic(state.topic);
-  setMode('college', false);
-  selectReel(0);
-  ask();
 })();

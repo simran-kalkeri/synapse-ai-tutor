@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Synapse: an AI tutor that checks first</title>
-<meta name="description" content="Synapse is an AI tutor for ten machine-learning topics. Fifteen questions find the prerequisites you're missing, then every answer is written for your level from textbook passages found through a map of 83 concepts.">
-<meta name="theme-color" content="#070b1c">
+<meta name="description" content="Synapse is an AI tutor for ten machine-learning topics. Fifteen questions find what you're missing, then every answer is written for your level from real textbooks.">
+<meta name="theme-color" content="#0a0f24">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=12">
+<link rel="stylesheet" href="assets/style.css?v=14">
 <script>
   (function () {
     var t = null;
@@ -22,125 +22,140 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<canvas id="sky" aria-hidden="true"></canvas>
-<div id="sky-labels" aria-hidden="true"></div>
-
 <header class="bar">
-  <a class="brand" href="#top" translate="no">Synapse</a>
-  <nav aria-label="Sections">
-    <a href="#check">Gaps</a>
-    <a href="#ask">Ask</a>
-    <a href="#modes">Levels</a>
-    <a href="#visual">Visuals</a>
-    <a href="#built">Code</a>
-  </nav>
-  <div class="bar-end">
-    <button class="icon" id="theme" type="button" aria-label="Switch to light theme">
-      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
-      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.5 13.4A8.5 8.5 0 1 1 10.6 3.5a6.6 6.6 0 0 0 9.9 9.9Z"/></svg>
-    </button>
-    <a class="icon" href="https://github.com/simran-kalkeri/synapse-ai-tutor" aria-label="Source code on GitHub">
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-    </a>
+  <div class="wrap">
+    <a class="brand" href="#top" translate="no">Synapse</a>
+    <nav aria-label="Sections">
+      <a href="#gaps">Find gaps</a>
+      <a href="#how">How it works</a>
+      <a href="#visuals">Visuals</a>
+      <a href="#features">Features</a>
+      <a href="#run">Run it</a>
+    </nav>
+    <div class="bar-end">
+      <button class="icon" id="theme" type="button" aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.5 13.4A8.5 8.5 0 1 1 10.6 3.5a6.6 6.6 0 0 0 9.9 9.9Z"/></svg></button>
+      <a class="icon" href="https://github.com/simran-kalkeri/synapse-ai-tutor" aria-label="Source code on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
-<section class="scene hero" id="top" data-scene="hero">
-  <div class="title">
-    <h1>Checks first.<br>Then teaches.</h1>
-    <p>An AI tutor that finds your gaps before it explains.</p>
-    <p class="act">
-      <a class="go" href="#check">Find the gaps</a>
-      <a class="go alt" href="https://github.com/simran-kalkeri/synapse-ai-tutor">View the code</a>
-    </p>
-  </div>
-</section>
-
-<section class="scene" id="check" data-scene="check">
-  <div class="title">
-    <h2>Find the gaps.</h2>
-    <p>Tick the right answers. Watch the map.</p>
-  </div>
-  <div class="dock">
-    <label class="sr" for="topic">Topic</label>
-    <select id="topic"></select>
-    <div class="grid" id="grid" role="group" aria-label="Answer sheet"></div>
-    <p class="score"><b id="pts">19</b><span>/30</span></p>
-    <p class="key"><span id="level"></span><span class="gap" id="n-gaps"></span><span class="known" id="n-known"></span></p>
-    <p class="sr" id="says" aria-live="polite"></p>
-  </div>
-</section>
-
-<section class="scene" id="ask" data-scene="ask">
-  <div class="title">
-    <h2>Ask anything.</h2>
-    <p>It looks up the related ideas too.</p>
-  </div>
-  <div class="dock">
-    <label class="sr" for="q">Your question</label>
-    <input id="q" type="text" value="How does backpropagation work?" autocomplete="off" spellcheck="false">
-    <div class="options" id="tries" role="group" aria-label="Example questions">
-      <button type="button" data-q="How does backpropagation work?">Backpropagation</button>
-      <button type="button" data-q="How do embeddings work?">Embeddings</button>
-      <button type="button" data-q="What is mode collapse?">Mode collapse</button>
+<section class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1>An AI tutor that checks what you know first.</h1>
+      <p class="lede">Synapse teaches ten machine-learning topics. A short quiz finds what you’re missing, then it explains at your level, using real textbooks.</p>
+      <p class="act">
+        <a class="btn main" href="#gaps">Try the gap finder</a>
+        <a class="btn" href="https://github.com/simran-kalkeri/synapse-ai-tutor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>Code</a>
+      </p>
     </div>
-    <p class="key"><span class="line" id="n-expand"></span><span id="a-model"></span></p>
-    <p class="sr" id="found" aria-live="polite"></p>
+    <figure class="map">
+      <canvas id="map" role="img" aria-label="A map of the 83 machine-learning concepts Synapse knows, with lines between related ones"></canvas>
+      <figcaption><b id="map-name">83 concepts, 120 links</b><span id="map-note">Point at one to see what it connects to</span></figcaption>
+    </figure>
   </div>
 </section>
 
-<section class="scene" id="modes" data-scene="modes">
-  <div class="title">
-    <h2>Pick a level.</h2>
-    <p>One answer, six ways to say it.</p>
-  </div>
-  <div class="dock">
-    <div class="options" id="mode-names" role="radiogroup" aria-label="Explain mode"></div>
-    <p class="quote" id="mode-quote" aria-live="polite"></p>
-  </div>
-</section>
-
-<section class="scene" id="visual" data-scene="visual">
-  <div class="title">
-    <h2>See it happen.</h2>
-    <p id="caption" aria-live="polite"></p>
-  </div>
-  <figure class="frame"><img id="frame" alt="" width="872" height="312" decoding="async"></figure>
-  <div class="dock">
-    <button type="button" class="play" id="play" aria-pressed="false" aria-label="Play">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
-    </button>
-    <label class="sr" for="scrub">Step</label>
-    <input type="range" id="scrub" min="0" max="12" value="0" step="1">
-    <output id="step" for="scrub">1 / 13</output>
-    <div class="options" id="reel-tabs" role="tablist" aria-label="Visualization"></div>
+<section id="gaps">
+  <div class="wrap">
+    <h2>Find your gaps</h2>
+    <p class="intro">Pick a topic and mark which of the 15 questions you got right. Synapse works out your level and what to review.</p>
+    <div class="card check">
+      <div>
+        <h3>Topic</h3>
+        <div class="chips" id="topics" role="radiogroup" aria-label="Topic"></div>
+        <h3>Questions you got right</h3>
+        <div id="grid" role="group" aria-label="Questions you got right"></div>
+      </div>
+      <div class="result">
+        <p class="score"><b id="pts"></b><span>/ 30</span><strong id="level"></strong></p>
+        <h3 id="before"></h3>
+        <ul id="prereqs"></ul>
+        <p class="sr" id="says" aria-live="polite"></p>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="scene" id="built" data-scene="built">
-  <div class="title">
-    <h2>Open source.</h2>
-    <p>React, FastAPI, FAISS and Llama 3.3. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">89 tests</a> on every code change.</p>
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><h3>Quiz</h3><p>Five easy, five medium and five hard questions set your level.</p></li>
+      <li><h3>Gaps</h3><p>Your score shows which earlier ideas to review first.</p></li>
+      <li><h3>Search</h3><p>The concept map widens your question, then finds matching textbook passages.</p></li>
+      <li><h3>Answer</h3><p>A language model writes the explanation for your level, word by word.</p></li>
+    </ol>
   </div>
-  <div class="dock">
-    <code class="run" id="run" translate="no">git clone https://github.com/simran-kalkeri/synapse-ai-tutor</code>
-    <button type="button" class="go alt" id="copy">Copy</button>
-    <a class="go" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Open on GitHub</a>
+</section>
+
+<section id="visuals">
+  <div class="wrap">
+    <h2>See it, step by step</h2>
+    <p class="intro">Synapse draws these animations itself. Pick one and press play.</p>
+    <div class="chips" id="reel-tabs" role="tablist" aria-label="Animation"></div>
+    <figure class="card reel">
+      <div class="frame"><img id="frame" alt="" width="872" height="312" decoding="async"></div>
+      <div class="controls">
+        <button type="button" class="play" id="play" aria-pressed="false" aria-label="Play">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
+        </button>
+        <label class="sr" for="scrub">Step</label>
+        <input type="range" id="scrub" min="0" max="12" value="0" step="1">
+        <output id="step" for="scrub"></output>
+      </div>
+      <figcaption id="caption" aria-live="polite"></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What’s inside</h2>
+    <ul class="features">
+      <li><h3>Six ways to explain</h3><p>From “like I’m five” to researcher, exam and interview.</p></li>
+      <li><h3>Voice</h3><p>Ask out loud and listen to the answer.</p></li>
+      <li><h3>Whiteboard</h3><p>Write on the board and ask the AI to check it.</p></li>
+      <li><h3>Notes and roadmaps</h3><p>Made for each topic, with steps to tick off.</p></li>
+      <li><h3>Spaced revision</h3><p>Brings topics back for review, a little later each time.</p></li>
+      <li><h3>Your choice of model</h3><p>Groq, NVIDIA or Ollama. If one fails, the next takes over.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="run">
+  <div class="wrap">
+    <h2>Run it yourself</h2>
+    <p class="intro">For Windows, with Python, Node and a Groq API key. The <a href="https://github.com/simran-kalkeri/synapse-ai-tutor#readme">README</a> has the other systems and adding the textbooks.</p>
+    <div class="code">
+<pre id="cmd" translate="no">git clone https://github.com/simran-kalkeri/synapse-ai-tutor.git
+cd synapse-ai-tutor
+pip install -r backend/requirements.txt
+pip install -r synapse_ai_tutor/requirements.txt
+pip install -r visual_engine/requirements.txt
+cp backend/.env.example backend/.env   # add your Groq key
+cd frontend
+npm install
+cd ..
+.\start-dev.ps1</pre>
+      <button type="button" class="btn" id="copy">Copy</button>
+    </div>
+    <p class="stack">Built with React, FastAPI, FAISS and NetworkX. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">91 tests</a> run on every code change.</p>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <p>Built by Team A2 for Gen AI Hackathon 2026. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a></p>
-  <p>Page by Simran Kalkeri</p>
+  <div class="wrap">
+    <p>Built by Team A2 for Gen AI Hackathon 2026. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a></p>
+    <p>Page by Simran Kalkeri</p>
+  </div>
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="assets/data.js?v=12" defer></script>
-<script src="assets/app.js?v=12" defer></script>
-<script type="module" src="assets/graph.js?v=12"></script>
+<script src="assets/data.js?v=14" defer></script>
+<script src="assets/app.js?v=14" defer></script>
 </body>
 </html>
