@@ -194,7 +194,7 @@ raw_chunks = sorted(raw_chunks, key=_score, reverse=True)</pre>
 
         <div class="stage-panel" role="tabpanel" id="p-5" aria-labelledby="t-5" tabindex="0" hidden>
           <h3>Write the answer for this learner</h3>
-          <p>Everything above goes into one prompt: the level, mastery and gaps, the learner’s history, the passages with their page numbers, and the explain mode’s instruction. The learner picks the model in the tutor: Groq’s Llama 3.3 70B by default, or NVIDIA NIM or a local Ollama model when the server has them set up. If the chosen model fails before it starts writing, the next one takes over.</p>
+          <p>Everything above goes into one prompt: the level, mastery and gaps, the learner’s history, the passages with their page numbers, and the explain mode’s instruction. The learner picks the provider in the tutor: Groq by default, or NVIDIA NIM or a local Ollama model when the server has them set up. A router then picks the model for the kind of question, Llama 3.1 8B for short factual ones and Llama 3.3 70B for the rest. If the chosen model fails before it starts writing, the next one takes over.</p>
 <pre class="code" translate="no">def _answer():
     return stream_tutoring_response(
         topic=topic, level=level, mastery=learner["mastery"],
@@ -275,7 +275,7 @@ data: {"type": "done"}</pre>
       <div class="tier">
         <h3>Models</h3>
         <p>One API key needed: Groq</p>
-        <ul><li>Groq: Llama 3.3 70B</li><li>NVIDIA NIM: Nemotron</li><li>Ollama, local</li><li>Faster-Whisper, gTTS</li></ul>
+        <ul><li>Groq: Llama 3.3 70B, 3.1 8B</li><li>NVIDIA NIM: Nemotron</li><li>Ollama, local</li><li>Faster-Whisper, gTTS</li></ul>
       </div>
     </div>
 
@@ -300,9 +300,8 @@ data: {"type": "done"}</pre>
     <ul class="limits">
       <li><strong>No hosted version.</strong> Running it needs a Groq API key and the textbook PDFs, and the first start spends a while building the search index.</li>
       <li><strong>PostgreSQL support is partial.</strong> The optional PostgreSQL overlay has models and migrations, but its progress repository is still empty, so assessment results and mastery always live in the JSON files. The Celery worker for background jobs isn’t written yet.</li>
-      <li><strong>The React app has no tests.</strong> The backend’s tests cover streaming, the tutor routes, assessments, search, notes, roadmaps, the dashboard and the Visual Engine, but not the voice, mentor, revision or study-session routes.</li>
+      <li><strong>The React app has no tests.</strong> The backend’s tests cover streaming, model routing, the tutor routes, assessments, search, notes, roadmaps, the dashboard and the Visual Engine, but not the voice, mentor, revision or study-session routes.</li>
       <li><strong>Two of everything in places.</strong> There are two LLM clients and two retrieval pipelines, one from the original Streamlit version and one from the newer AI core.</li>
-      <li><strong>Questions aren’t routed by difficulty.</strong> A router meant to send simple questions to a smaller model has a bug, so every question goes to the default model.</li>
       <li><strong>Ask AI reads text, not drawings.</strong> The whiteboard sends the tutor what’s written on the board and a count of the shapes, so diagrams need labels to be checked.</li>
       <li><strong>The Visual Engine is illustrative.</strong> It covers six topics; CNNs, GANs and diffusion models have none yet. Attention and network weights are random, so the frames show how data flows, not what a trained model learned.</li>
     </ul>
