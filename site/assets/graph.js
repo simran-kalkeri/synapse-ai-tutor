@@ -1,343 +1,442 @@
-// The knowledge graph in 3D: Synapse's real 83 concepts and 120 links, laid out
-// once by site/build_data.py. The approach follows threeui's WebGL pieces (MIT):
-// one renderer, a DPR-capped canvas and a render loop that sleeps off-screen.
+// The map behind the whole page: Synapse's real knowledge graph (83 concepts,
+// 120 directed links, laid out once by site/build_data.py), drawn as a star
+// chart. Scenes on the page move the camera and change what is lit.
+// Technique after threeui's WebGL pieces (MIT): one renderer, a DPR-capped
+// canvas, and a render loop that sleeps when nothing is changing.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 
 const S = window.SYNAPSE;
-const stage = document.getElementById('graph-stage');
-const canvas = document.getElementById('graph-canvas');
-const labelsBox = document.getElementById('graph-labels');
-const fallbackList = document.getElementById('graph-fallback');
+const canvas = document.getElementById('sky');
+const labelsBox = document.getElementById('sky-labels');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const gsap = window.gsap;
 
 const nodes = S.graph3d.nodes;
 const edges = S.graph3d.edges;
+const N = nodes.length;
 const indexOf = new Map(nodes.map((n, i) => [n.id, i]));
 
-let state = window.synapseState || {
-  topic: 'Transformers',
-  prereqs: S.prerequisites.Transformers.prerequisites,
-  gaps: S.prerequisites.Transformers.prerequisites.slice(0, 3),
-  keys: S.prerequisites.Transformers.key_concepts,
-};
-
-function showFallback() {
-  stage.classList.add('no-webgl');
-  stage.removeAttribute('role');
-  stage.textContent = 'This browser can’t draw the 3D map, so here is the route as a list.';
-  renderFallback();
-}
-function renderFallback() {
-  if (!stage.classList.contains('no-webgl')) return;
-  fallbackList.hidden = false;
-  fallbackList.replaceChildren(...state.prereqs.map((p) => {
-    const li = document.createElement('li');
-    li.textContent = `${p}${state.gaps.includes(p) ? ' (review first)' : ''} → ${state.topic}`;
-    return li;
-  }));
-}
-
-let renderer = null;
+let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 } catch (e) {
-  showFallback();
+  document.documentElement.classList.add('no-sky');
 }
 
 if (renderer) {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(DPR);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  camera.position.set(0, 0, 4.6);
-  const world = new THREE.Group();
-  scene.add(world);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 60);
 
-  // Centre and scale the layout
+  // ── Positions: base layout, and a spread around a focus for close-ups ────
   const centre = new THREE.Vector3();
   nodes.forEach((n) => centre.add(new THREE.Vector3(...n.p)));
-  centre.divideScalar(nodes.length);
+  centre.divideScalar(N);
   let maxR = 0;
   nodes.forEach((n) => { maxR = Math.max(maxR, new THREE.Vector3(...n.p).sub(centre).length()); });
-  const B = nodes.map((n) => new THREE.Vector3(...n.p).sub(centre).multiplyScalar(1.45 / maxR));
-  const P = B.map((v) => v.clone());   // shown positions: B spread out around the topic
+  const B = nodes.map((n) => new THREE.Vector3(...n.p).sub(centre).multiplyScalar(1.6 / maxR));
+  const P = B.map((v) => v.clone());
 
-  // Focus and context: spread the map around the selected topic so its route
-  // has room, while far concepts keep their place as context.
-  // The topic moves to the centre, so the map turns around it.
-  function spreadAround(topic) {
-    const t = B[indexOf.get(topic)];
+  function layoutFor(focus) {
+    if (focus == null) return B.map((v) => v.clone());
+    const t = B[focus];
     const R = Math.max(...B.map((v) => v.distanceTo(t)));
     return B.map((v) => {
       const d = v.distanceTo(t);
       if (!d) return new THREE.Vector3();
-      const d2 = R * Math.pow(d / R, 0.55);
-      return v.clone().sub(t).multiplyScalar((d2 / d) * (1.45 / R));
+      return v.clone().sub(t).multiplyScalar((R * Math.pow(d / R, 0.55) / d) * (1.6 / R));
     });
   }
 
-  // Colours come from the page's tokens so both themes match
-  let C = {};
-  function readColours() {
-    const cs = getComputedStyle(document.documentElement);
-    const get = (v) => new THREE.Color(cs.getPropertyValue(v).trim().slice(0, 7));
-    C = { ink: get('--ink'), ink2: get('--ink-2'), ink3: get('--ink-3'), pen: get('--pen'), known: get('--known'), rule: get('--rule'), sheet: get('--sheet') };
-  }
-  readColours();
+  // ── Colours ──────────────────────────────────────────────────────────────
+  const COL = {
+    star: new THREE.Color('#f1f4ff'),
+    normal: new THREE.Color('#8f9cc4'),
+    faint: new THREE.Color('#5b6690'),
+    topic: new THREE.Color('#c9d3f5'),
+    ember: new THREE.Color('#ff9a62'),
+    mint: new THREE.Color('#7fe0c4'),
+    line: new THREE.Color('#8fa8ff'),
+  };
 
-  // Nodes
-  const sphere = new THREE.SphereGeometry(1, 20, 14);
-  const mesh = new THREE.InstancedMesh(sphere, new THREE.MeshBasicMaterial(), nodes.length);
-  world.add(mesh);
+  // ── Stars (concepts) ─────────────────────────────────────────────────────
+  const starGeo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(new Float32Array(N * 3), 3);
+  const colAttr = new THREE.BufferAttribute(new Float32Array(N * 3), 3);
+  const sizeAttr = new THREE.BufferAttribute(new Float32Array(N), 1);
+  starGeo.setAttribute('position', posAttr);
+  starGeo.setAttribute('color', colAttr);
+  starGeo.setAttribute('size', sizeAttr);
+  const starMat = new THREE.ShaderMaterial({
+    uniforms: { uScale: { value: 1 } },
+    vertexShader: `
+      attribute float size; attribute vec3 color; varying vec3 vColor;
+      uniform float uScale;
+      void main() {
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = size * uScale / -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying vec3 vColor;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float core = smoothstep(0.34, 0.12, d);
+        float halo = pow(1.0 - d, 3.0) * 0.45;
+        gl_FragColor = vec4(vColor * (core + halo), core + halo);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  scene.add(new THREE.Points(starGeo, starMat));
 
-  // All links, thin
-  const linePos = new Float32Array(edges.length * 6);
-  const lineGeo = new THREE.BufferGeometry();
-  lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
-  function updateLines() {
-    edges.forEach(([a, b], i) => {
-      linePos.set([P[a].x, P[a].y, P[a].z, P[b].x, P[b].y, P[b].z], i * 6);
-    });
-    lineGeo.getAttribute('position').needsUpdate = true;
-    lineGeo.computeBoundingSphere();
-  }
-  lineGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(edges.length * 6), 3));
-  const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9 });
-  const lines = new THREE.LineSegments(lineGeo, lineMat);
-  world.add(lines);
+  // ── Links ────────────────────────────────────────────────────────────────
+  const linkGeo = new THREE.BufferGeometry();
+  const linkPos = new THREE.BufferAttribute(new Float32Array(edges.length * 6), 3);
+  const linkCol = new THREE.BufferAttribute(new Float32Array(edges.length * 6), 3);
+  linkGeo.setAttribute('position', linkPos);
+  linkGeo.setAttribute('color', linkCol);
+  const linkMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+  scene.add(new THREE.LineSegments(linkGeo, linkMat));
 
-  // The selected route, as tubes so it reads at any width
-  const routeGroup = new THREE.Group();
-  world.add(routeGroup);
+  // Lines for a question's widened search (matched concept to each added one)
+  const MAXQ = 16;
+  const qGeo = new THREE.BufferGeometry();
+  const qPos = new THREE.BufferAttribute(new Float32Array(MAXQ * 6), 3);
+  qGeo.setAttribute('position', qPos);
+  qGeo.setDrawRange(0, 0);
+  const qMat = new THREE.LineBasicMaterial({ color: COL.line, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  scene.add(new THREE.LineSegments(qGeo, qMat));
 
-  let roles = [];      // per node: 'topic' | 'gap' | 'known' | 'key' | 'other-topic' | 'other'
-  let dist = [];       // per node: 0..1 distance from the topic, for the intro
-  let reveal = reduced.matches || !gsap ? 1 : 0;
-  const SIZE = { topic: 0.085, gap: 0.06, known: 0.055, key: 0.045, 'other-topic': 0.04, other: 0.026 };
+  // ── Pulses travelling along links ────────────────────────────────────────
+  const MAXP = 48;
+  const pulseGeo = new THREE.BufferGeometry();
+  const pulsePos = new THREE.BufferAttribute(new Float32Array(MAXP * 3), 3);
+  const pulseCol = new THREE.BufferAttribute(new Float32Array(MAXP * 3), 3);
+  const pulseSize = new THREE.BufferAttribute(new Float32Array(MAXP), 1);
+  pulseGeo.setAttribute('position', pulsePos);
+  pulseGeo.setAttribute('color', pulseCol);
+  pulseGeo.setAttribute('size', pulseSize);
+  pulseGeo.setDrawRange(0, 0);
+  scene.add(new THREE.Points(pulseGeo, starMat));
+  let pulses = [];  // {a, b, colour, offset}
 
-  function colourFor(role) {
-    switch (role) {
-      case 'topic': return C.ink;
-      case 'gap': return C.pen;
-      case 'known': return C.known;
-      case 'key': return C.ink2;
-      case 'other-topic': return C.ink3;
-      default: return C.ink3.clone().lerp(C.sheet, 0.45);
+  // ── Faint background stars, for depth ────────────────────────────────────
+  {
+    const n = 520, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+    let s = 1234567;
+    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < n; i++) {
+      const r = 6 + rnd() * 10, th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1);
+      pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th), r * Math.cos(ph)], i * 3);
+      const c = 0.22 + rnd() * 0.3;
+      col.set([c * 0.8, c * 0.85, c], i * 3);
+      size[i] = 7 + rnd() * 9;
     }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+    scene.add(new THREE.Points(g, starMat));
   }
 
-  const m4 = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const sv = new THREE.Vector3();
-  function placeNodes() {
-    nodes.forEach((n, i) => {
-      const grow = Math.max(0, Math.min(1, (reveal * 1.6 - dist[i]) / 0.6));
-      const s = SIZE[roles[i]] * (0.15 + 0.85 * grow) * (grow > 0 ? 1 : 0);
-      m4.compose(P[i], q, sv.set(s, s, s));
-      mesh.setMatrixAt(i, m4);
+  // ── What is lit ──────────────────────────────────────────────────────────
+  const view = {
+    scene: 'hero',
+    check: { topic: 'Transformers', prereqs: [], gaps: [], keys: [] },
+    ask: { matched: [], expansion: [] },
+  };
+  const cur = { col: Array.from({ length: N }, () => COL.normal.clone()), size: new Float32Array(N).fill(20) };
+  const tgt = { col: Array.from({ length: N }, () => COL.normal.clone()), size: new Float32Array(N).fill(20) };
+  const linkTgt = Array.from({ length: edges.length }, () => new THREE.Color());
+  const linkCur = Array.from({ length: edges.length }, () => new THREE.Color());
+  let labelNames = [];
+  let labelKind = {};
+  let dim = 0;
+
+  function plan() {
+    const sc = view.scene;
+    const roles = new Array(N).fill('normal');
+    labelKind = {};
+    pulses = [];
+    let focus = null;
+    if (sc === 'check') {
+      const c = view.check;
+      focus = indexOf.get(c.topic);
+      roles[focus] = 'focus';
+      labelKind[c.topic] = 'focus';
+      c.prereqs.forEach((p) => {
+        const i = indexOf.get(p); if (i == null) return;
+        const gap = c.gaps.includes(p);
+        roles[i] = gap ? 'gap' : 'known';
+        labelKind[p] = gap ? 'gap' : 'known';
+        for (let k = 0; k < 2; k++) pulses.push({ a: i, b: focus, colour: gap ? COL.ember : COL.mint, offset: k / 2 + (i % 7) / 13 });
+      });
+      c.keys.forEach((k) => { const i = indexOf.get(k); if (i != null) roles[i] = 'key'; });
+    } else if (sc === 'ask') {
+      const a = view.ask;
+      const m = a.matched.map((x) => indexOf.get(x)).filter((x) => x != null);
+      focus = m.length ? m[0] : null;
+      a.expansion.forEach((x) => {
+        const i = indexOf.get(x); if (i == null) return;
+        roles[i] = 'expand'; labelKind[x] = 'expand';
+        m.forEach((mi, k) => pulses.push({ a: mi, b: i, colour: COL.line, offset: (i % 9) / 9 + k * 0.33 }));
+      });
+      m.forEach((i) => { roles[i] = 'match'; labelKind[nodes[i].id] = 'match'; });
+    } else {
+      nodes.forEach((n, i) => { if (n.topic) { roles[i] = 'topic'; if ((sc === 'hero' || sc === 'built') && innerWidth >= 1000) labelKind[n.id] = 'topic'; } });
+    }
+    dim = sc === 'modes' || sc === 'visual' ? 0.55 : sc === 'built' ? 0.25 : 0;
+    const quiet = sc === 'check' || sc === 'ask';
+    roles.forEach((r, i) => {
+      const c = {
+        focus: COL.star, gap: COL.ember, known: COL.mint, key: COL.line, match: COL.star, expand: COL.line,
+        topic: COL.topic, normal: quiet ? COL.faint : COL.normal,
+      }[r];
+      tgt.col[i].copy(c).multiplyScalar(1 - dim * 0.65);
+      tgt.size[i] = { focus: 78, gap: 60, known: 52, key: 34, match: 74, expand: 46, topic: 40, normal: quiet ? 15 : 20 }[r];
     });
-    mesh.instanceMatrix.needsUpdate = true;
-    lineMat.opacity = 0.9 * Math.min(1, reveal * 1.4);
-    routeGroup.children.forEach((t) => { t.material.opacity = Math.max(0, Math.min(1, (reveal - 0.45) / 0.4)); });
-  }
-
-  function paint() {
-    nodes.forEach((n, i) => mesh.setColorAt(i, colourFor(roles[i])));
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    const faint = C.rule.clone();
-    const col = lineGeo.getAttribute('color');
-    edges.forEach(([a, b], i) => {
-      const onRoute = (roles[a] === 'topic' || roles[b] === 'topic');
-      const c = onRoute ? C.ink3 : faint;
-      col.setXYZ(i * 2, c.r, c.g, c.b);
-      col.setXYZ(i * 2 + 1, c.r, c.g, c.b);
+    edges.forEach(([a, b], e) => {
+      let c = COL.normal, k = quiet ? 0.12 : 0.22;
+      if (sc === 'check') {
+        if (roles[b] === 'focus' && (roles[a] === 'gap' || roles[a] === 'known')) { c = roles[a] === 'gap' ? COL.ember : COL.mint; k = 0.9; }
+        else if (roles[a] === 'focus' && roles[b] === 'key') { c = COL.line; k = 0.55; }
+      } else if (sc === 'ask' && (roles[a] === 'match' || roles[b] === 'match')) { c = COL.line; k = 0.5; }
+      linkTgt[e].copy(c).multiplyScalar(k * (1 - dim * 0.7));
     });
-    col.needsUpdate = true;
-    buildRoute();
+    labelNames = Object.keys(labelKind);
+    buildLabels();
+    // question lines
+    if (sc === 'ask') {
+      let q = 0;
+      const m = view.ask.matched.map((x) => indexOf.get(x)).filter((x) => x != null);
+      view.ask.expansion.forEach((x) => {
+        const i = indexOf.get(x);
+        if (i == null || !m.length || q >= MAXQ) return;
+        qLines[q++] = [m[0], i];
+      });
+      qCount = q;
+    } else qCount = 0;
+    return focus;
+  }
+  let qLines = [], qCount = 0;
+
+  // ── Camera ───────────────────────────────────────────────────────────────
+  const cam = { dist: 4.4, yaw: 0.4, pitch: 0.25, shiftX: 0, shiftY: 0 };
+  const user = { yaw: 0, pitch: 0 };
+  const PRESETS = {
+    hero: { dist: 4.2, pitch: 0.28 },
+    check: { dist: 2.9, pitch: 0.18 },
+    ask: { dist: 2.8, pitch: 0.12 },
+    modes: { dist: 4.6, pitch: 0.35 },
+    visual: { dist: 5.2, pitch: 0.42 },
+    built: { dist: 4.8, pitch: 0.2 },
+  };
+  function shiftFor(sc) {
+    const wide = innerWidth >= 1000;
+    if (sc === 'hero' || sc === 'built') return wide ? { x: 0.18, y: 0 } : { x: 0, y: 0.18 };
+    if (sc === 'check' || sc === 'ask') return wide ? { x: 0.2, y: 0 } : { x: 0, y: 0.24 };
+    return { x: 0, y: 0 };
   }
 
-  function buildRoute() {
-    routeGroup.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
-    routeGroup.clear();
-    const t = indexOf.get(state.topic);
-    if (t == null) return;
-    const tube = (a, b, colour, r) => {
-      const geo = new THREE.TubeGeometry(new THREE.LineCurve3(P[a], P[b]), 1, r, 8, false);
-      const mat = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: reveal });
-      routeGroup.add(new THREE.Mesh(geo, mat));
-    };
-    state.prereqs.forEach((p) => {
-      const i = indexOf.get(p);
-      if (i != null) tube(i, t, state.gaps.includes(p) ? C.pen : C.known, 0.011);
-    });
-    state.keys.forEach((k) => {
-      const i = indexOf.get(k);
-      if (i != null) tube(t, i, C.ink2, 0.006);
-    });
+  let morph = null;
+  function go(animate) {
+    const focus = plan();
+    const to = layoutFor(focus);
+    const preset = PRESETS[view.scene] || PRESETS.hero;
+    const sh = shiftFor(view.scene);
+    const target = { dist: preset.dist, pitch: preset.pitch, shiftX: sh.x, shiftY: sh.y };
+    if (morph) morph.kill();
+    if (!animate || !gsap || reduced.matches) {
+      to.forEach((v, i) => P[i].copy(v));
+      Object.assign(cam, target);
+      user.yaw = 0; user.pitch = 0;
+      settle();
+      wake();
+      return;
+    }
+    const from = P.map((v) => v.clone());
+    const k = { v: 0 };
+    morph = gsap.timeline({ onUpdate: wake });
+    morph.to(k, { v: 1, duration: 1.5, ease: 'power3.inOut', onUpdate: () => P.forEach((v, i) => v.lerpVectors(from[i], to[i], k.v)) }, 0)
+      .to(cam, { ...target, duration: 1.5, ease: 'power3.inOut' }, 0)
+      .to(user, { yaw: 0, pitch: 0, duration: 1.2, ease: 'power2.inOut' }, 0);
   }
 
-  // Labels for the topic and what it needs
-  let labels = [];
-  function buildLabels() {
-    labelsBox.replaceChildren();
-    labels = [];
-    const add = (name, cls) => {
-      const i = indexOf.get(name);
-      if (i == null) return;
-      const el = document.createElement('span');
-      el.className = 'g-label ' + cls;
-      el.textContent = name;
-      labelsBox.append(el);
-      labels.push({ i, el });
-    };
-    add(state.topic, 'topic');
-    state.prereqs.forEach((p) => add(p, state.gaps.includes(p) ? 'gap' : 'known'));
-  }
-
-  function setRoles(pos) {
-    const t = indexOf.get(state.topic);
-    roles = nodes.map((n) => {
-      if (n.id === state.topic) return 'topic';
-      if (state.prereqs.includes(n.id)) return state.gaps.includes(n.id) ? 'gap' : 'known';
-      if (state.keys.includes(n.id)) return 'key';
-      return n.topic ? 'other-topic' : 'other';
-    });
-    const far = Math.max(...pos.map((p) => p.distanceTo(pos[t])));
-    dist = pos.map((p) => p.distanceTo(pos[t]) / far);
-  }
-
-  // Orientation: turn the topic to face the viewer, plus drag and a gentle sway
-  const base = { x: 0, y: 0 };
-  const user = { x: 0, y: 0 };
-  function faceTopic(animate) {
-    const target = { x: 0.22, y: -0.4 };
-    user.x = 0; user.y = 0;
-    if (animate && gsap && !reduced.matches) gsap.to(base, { ...target, duration: 1.1, ease: 'power3.inOut', onUpdate: wake });
-    else Object.assign(base, target);
-  }
-
-  // Sizing
+  // ── Resize ───────────────────────────────────────────────────────────────
   function resize() {
-    const w = stage.clientWidth, h = stage.clientHeight;
-    if (!w || !h) return;
+    const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.position.z = w / h < 0.9 ? 4.9 : 3.95;
     camera.updateProjectionMatrix();
+    starMat.uniforms.uScale.value = DPR * Math.min(h, 1100) / 155;
     wake();
   }
-  new ResizeObserver(resize).observe(stage);
+  addEventListener('resize', () => { resize(); go(false); });
 
-  // Pointer and keys
+  // ── Drag to turn (on the open sky, not over text) ────────────────────────
   let drag = null;
-  stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); });
-  stage.addEventListener('pointermove', (e) => {
+  const startDrag = (e) => { drag = { x: e.clientX, y: e.clientY }; };
+  canvas.addEventListener('pointerdown', (e) => { startDrag(e); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    user.y += (e.clientX - drag.x) * 0.006;
-    user.x = Math.max(-1.1, Math.min(1.1, user.x + (e.clientY - drag.y) * 0.006));
+    user.yaw -= (e.clientX - drag.x) * 0.005;
+    user.pitch = Math.max(-0.9, Math.min(0.9, user.pitch + (e.clientY - drag.y) * 0.004));
     drag = { x: e.clientX, y: e.clientY };
     wake();
   });
-  const end = () => { drag = null; };
-  stage.addEventListener('pointerup', end);
-  stage.addEventListener('pointercancel', end);
-  stage.addEventListener('keydown', (e) => {
-    const k = { ArrowLeft: [0, -0.2], ArrowRight: [0, 0.2], ArrowUp: [-0.2, 0], ArrowDown: [0.2, 0] }[e.key];
+  const endDrag = () => { drag = null; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  addEventListener('keydown', (e) => {
+    if (e.target !== document.body || !e.altKey) return;
+    const k = { ArrowLeft: [-0.2, 0], ArrowRight: [0.2, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
     if (!k) return;
     e.preventDefault();
-    user.x = Math.max(-1.1, Math.min(1.1, user.x + k[0]));
-    user.y += k[1];
+    user.yaw += k[0]; user.pitch = Math.max(-0.9, Math.min(0.9, user.pitch + k[1]));
     wake();
   });
 
-  // Render loop, only while visible
+  // ── Labels ───────────────────────────────────────────────────────────────
+  let labels = [];
+  function buildLabels() {
+    labelsBox.replaceChildren();
+    labels = labelNames.map((name) => {
+      const el = document.createElement('span');
+      el.className = 'star-label ' + labelKind[name];
+      el.textContent = name;
+      labelsBox.append(el);
+      return { i: indexOf.get(name), el };
+    });
+  }
   const proj = new THREE.Vector3();
-  let visible = true, running = false, t0 = performance.now();
+  function positionLabels() {
+    const w = innerWidth, h = innerHeight;
+    const placed = [];
+    const items = labels.map(({ i, el }) => {
+      proj.copy(P[i]).project(camera);
+      return { el, x: (proj.x * 0.5 + 0.5) * w, y: (-proj.y * 0.5 + 0.5) * h, z: proj.z };
+    }).sort((a, b) => a.y - b.y);
+    for (const it of items) {
+      const bw = it.el.offsetWidth || 80, bh = it.el.offsetHeight || 18;
+      let y = it.y;
+      for (const p of placed) if (Math.abs(p.x - it.x) < (p.w + bw) / 2 + 6 && Math.abs(p.y - y) < bh + 3) y = p.y + bh + 3;
+      const x = Math.max(bw / 2 + 8, Math.min(w - bw / 2 - 8, it.x));
+      placed.push({ x, y, w: bw });
+      it.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -170%)`;
+      it.el.style.opacity = it.z < 1 ? '' : '0';
+    }
+  }
+
+  // ── Frame ────────────────────────────────────────────────────────────────
+  const look = new THREE.Vector3();
+  let running = false, idleFrames = 0, t0 = performance.now();
+  function settle() {
+    tgt.col.forEach((c, i) => cur.col[i].copy(c));
+    cur.size.set(tgt.size);
+    linkTgt.forEach((c, e) => linkCur[e].copy(c));
+  }
   function frame(now) {
     const t = (now - t0) / 1000;
-    const sway = reduced.matches ? 0 : Math.sin(t * 0.22) * 0.18;
-    world.rotation.set(base.x + user.x, base.y + user.y + sway, 0);
+    const drift = reduced.matches ? 0 : t * 0.035;
+    const yaw = cam.yaw + drift + user.yaw;
+    const pitch = cam.pitch + user.pitch;
+    camera.position.set(
+      Math.sin(yaw) * Math.cos(pitch) * cam.dist,
+      Math.sin(pitch) * cam.dist,
+      Math.cos(yaw) * Math.cos(pitch) * cam.dist,
+    );
+    camera.lookAt(look);
+    const w = innerWidth, h = innerHeight;
+    camera.setViewOffset(w, h, -cam.shiftX * w, -cam.shiftY * h, w, h);
+
+    // ease colours and sizes toward their targets
+    let moving = false;
+    for (let i = 0; i < N; i++) {
+      const c = cur.col[i], g = tgt.col[i];
+      const dr = g.r - c.r, dg = g.g - c.g, db = g.b - c.b;
+      if (Math.abs(dr) + Math.abs(dg) + Math.abs(db) > 0.004) { c.r += dr * 0.12; c.g += dg * 0.12; c.b += db * 0.12; moving = true; } else c.copy(g);
+      const ds = tgt.size[i] - cur.size[i];
+      if (Math.abs(ds) > 0.2) { cur.size[i] += ds * 0.12; moving = true; } else cur.size[i] = tgt.size[i];
+      posAttr.setXYZ(i, P[i].x, P[i].y, P[i].z);
+      colAttr.setXYZ(i, c.r, c.g, c.b);
+      sizeAttr.setX(i, cur.size[i]);
+    }
+    posAttr.needsUpdate = colAttr.needsUpdate = sizeAttr.needsUpdate = true;
+    edges.forEach(([a, b], e) => {
+      const c = linkCur[e], g = linkTgt[e];
+      c.lerp(g, 0.12);
+      linkPos.setXYZ(e * 2, P[a].x, P[a].y, P[a].z);
+      linkPos.setXYZ(e * 2 + 1, P[b].x, P[b].y, P[b].z);
+      linkCol.setXYZ(e * 2, c.r, c.g, c.b);
+      linkCol.setXYZ(e * 2 + 1, c.r, c.g, c.b);
+    });
+    linkPos.needsUpdate = linkCol.needsUpdate = true;
+    for (let q = 0; q < qCount; q++) {
+      const [a, b] = qLines[q];
+      qPos.setXYZ(q * 2, P[a].x, P[a].y, P[a].z);
+      qPos.setXYZ(q * 2 + 1, P[b].x, P[b].y, P[b].z);
+    }
+    qPos.needsUpdate = true;
+    qGeo.setDrawRange(0, qCount * 2);
+
+    // pulses
+    const showPulses = !reduced.matches && pulses.length;
+    const n = showPulses ? Math.min(MAXP, pulses.length) : 0;
+    for (let p = 0; p < n; p++) {
+      const { a, b, colour, offset } = pulses[p];
+      const f = (t * 0.32 + offset) % 1;
+      pulsePos.setXYZ(p, P[a].x + (P[b].x - P[a].x) * f, P[a].y + (P[b].y - P[a].y) * f, P[a].z + (P[b].z - P[a].z) * f);
+      const fade = Math.sin(Math.PI * f);
+      pulseCol.setXYZ(p, colour.r * fade, colour.g * fade, colour.b * fade);
+      pulseSize.setX(p, 34);
+    }
+    pulsePos.needsUpdate = pulseCol.needsUpdate = pulseSize.needsUpdate = true;
+    pulseGeo.setDrawRange(0, n);
+
     renderer.render(scene, camera);
     positionLabels();
-    const keepGoing = visible && !document.hidden && (!reduced.matches || drag);
-    if (keepGoing) requestAnimationFrame(frame); else running = false;
+
+    const animating = moving || drag || (morph && morph.isActive());
+    const alive = !reduced.matches || animating;
+    idleFrames = animating ? 0 : idleFrames + 1;
+    if (!document.hidden && (alive || idleFrames < 3)) requestAnimationFrame(frame);
+    else running = false;
   }
   function wake() {
     if (running) return;
     running = true;
     requestAnimationFrame(frame);
   }
-
-  function positionLabels() {
-    const w = stage.clientWidth, h = stage.clientHeight;
-    world.updateMatrixWorld();
-    const placed = [];
-    const show = reveal > 0.85;
-    const items = labels.map(({ i, el }) => {
-      proj.copy(P[i]).applyMatrix4(world.matrixWorld).project(camera);
-      return { el, x: (proj.x * 0.5 + 0.5) * w, y: (-proj.y * 0.5 + 0.5) * h, z: proj.z };
-    }).sort((a, b) => a.y - b.y);
-    for (const it of items) {
-      const bw = it.el.offsetWidth || 80, bh = it.el.offsetHeight || 20;
-      let y = it.y;
-      for (const p of placed) {
-        if (Math.abs(p.x - it.x) < (p.w + bw) / 2 + 4 && Math.abs(p.y - y) < bh + 2) y = p.y + bh + 2;
-      }
-      const x = Math.max(bw / 2 + 6, Math.min(w - bw / 2 - 6, it.x));
-      placed.push({ x, y, w: bw });
-      it.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -150%)`;
-      it.el.style.opacity = show && it.z < 1 ? '1' : '0';
-    }
-  }
-
-  new IntersectionObserver((entries) => {
-    visible = entries[0].isIntersecting;
-    if (visible) wake();
-  }).observe(stage);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
-
-  // State from the page
-  let lastTopic = null;
-  let morph = null;
-  function spreadTo(to, animate) {
-    if (morph) morph.kill();
-    if (!animate || !gsap || reduced.matches) {
-      to.forEach((v, i) => P[i].copy(v));
-      updateLines(); placeNodes(); buildRoute();
-      return;
-    }
-    const from = P.map((v) => v.clone());
-    const k = { v: 0 };
-    morph = gsap.to(k, {
-      v: 1, duration: 1.1, ease: 'power3.inOut',
-      onUpdate() {
-        P.forEach((v, i) => v.lerpVectors(from[i], to[i], k.v));
-        updateLines(); placeNodes(); buildRoute(); wake();
-      },
-    });
-  }
-  function apply(next, animate) {
-    state = next;
-    const to = spreadAround(state.topic);
-    setRoles(to);
-    paint();
-    if (state.topic !== lastTopic) {
-      spreadTo(to, animate && lastTopic !== null);
-      faceTopic(animate && lastTopic !== null);
-      lastTopic = state.topic;
-    }
-    placeNodes();
-    buildLabels();
-    wake();
-  }
-  window.addEventListener('synapse:state', (e) => apply(e.detail, true));
-  window.addEventListener('synapse:theme', () => { readColours(); paint(); wake(); });
   reduced.addEventListener('change', wake);
 
-  apply(state, false);
+  // ── From the page ────────────────────────────────────────────────────────
+  addEventListener('synapse:scene', (e) => { if (view.scene !== e.detail) { view.scene = e.detail; go(true); } });
+  addEventListener('synapse:state', (e) => {
+    const topicChanged = e.detail.topic !== view.check.topic;
+    view.check = e.detail;
+    if (view.scene === 'check') { if (topicChanged) go(true); else { plan(); wake(); } }
+  });
+  addEventListener('synapse:ask', (e) => {
+    const before = view.ask.matched[0];
+    view.ask = e.detail;
+    if (view.scene === 'ask') { if (before !== e.detail.matched[0]) go(true); else { plan(); wake(); } }
+  });
+
+  if (window.synapseState) view.check = window.synapseState;
+  if (window.synapseAsk) view.ask = window.synapseAsk;
+  view.scene = window.synapseScene || 'hero';
   resize();
-  stage.dataset.ready = '1';
-  if (reveal < 1) {
-    gsap.to({ v: 0 }, { v: 1, duration: 1.6, ease: 'power2.out', delay: 0.1, onUpdate() { reveal = this.targets()[0].v; placeNodes(); wake(); } });
+  go(false);
+  // intro: the sky brightens in
+  if (gsap && !reduced.matches) {
+    cur.size.fill(0);
+    cur.col.forEach((c) => c.setRGB(0, 0, 0));
+    cam.dist += 1.2;
+    gsap.to(cam, { dist: cam.dist - 1.2, duration: 2.2, ease: 'power3.out', onUpdate: wake });
   }
+  document.documentElement.classList.add('sky-ready');
 }

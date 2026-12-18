@@ -4,354 +4,147 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Synapse: an AI tutor that checks first</title>
-<meta name="description" content="Synapse is an AI tutor for ten machine-learning topics. A 15-question check finds the prerequisites you're missing, then every answer is written for your level from textbook passages found through a map of 83 concepts.">
-<meta name="theme-color" content="#f3f5f7">
+<meta name="description" content="Synapse is an AI tutor for ten machine-learning topics. Fifteen questions find the prerequisites you're missing, then every answer is written for your level from textbook passages found through a map of 83 concepts.">
+<meta name="theme-color" content="#070b1c">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/fonts/figtree.css?v=6">
-<link rel="stylesheet" href="assets/style.css?v=6">
-<script>
-  (function () {
-    var t = null;
-    try { t = localStorage.getItem("synapse-theme"); } catch (e) {}
-    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    document.documentElement.dataset.theme = t;
-  })();
-</script>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css?v=7">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="sky-labels" aria-hidden="true"></div>
+
 <header class="bar">
-  <a class="brand" href="#top" translate="no">
-    <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M6 20 L14 8 L22 18"/><circle cx="6" cy="20" r="3.2"/><circle cx="14" cy="8" r="3.2"/><circle cx="22" cy="18" r="3.6" class="gap"/></svg>
-    Synapse
-  </a>
+  <a class="brand" href="#top" translate="no">Synapse</a>
   <nav aria-label="Sections">
     <a href="#check">The check</a>
-    <a href="#route">The route</a>
-    <a href="#prompt">The prompt</a>
-    <a href="#models">Models</a>
-    <a href="#path">Under the hood</a>
-    <a href="#run">Run it</a>
+    <a href="#ask">Ask</a>
+    <a href="#modes">Explain modes</a>
+    <a href="#visual">Visuals</a>
+    <a href="#built">The code</a>
   </nav>
-  <div class="bar-actions">
-    <button class="icon-btn" id="theme" type="button" aria-label="Switch to dark theme">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
-    </button>
-    <a class="icon-btn" href="https://github.com/simran-kalkeri/synapse-ai-tutor" aria-label="Source code on GitHub">
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-    </a>
-  </div>
+  <a class="gh" href="https://github.com/simran-kalkeri/synapse-ai-tutor" aria-label="Source code on GitHub">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+  </a>
 </header>
 
 <main id="main">
 
-<!-- 1. Opening: the result first, as a working map (taste-skill "window") -->
-<section class="opening" id="top">
-  <figure class="work" id="graph" aria-labelledby="graph-cap">
-    <div class="graph-stage" tabindex="0" role="img" id="graph-stage"
-         aria-label="A map of Synapse's 83 concepts and 120 links. Transformers is in front; three of its prerequisites are flagged.">
-      <canvas id="graph-canvas"></canvas>
-      <div class="graph-labels" id="graph-labels" aria-hidden="true"></div>
-    </div>
-    <figcaption id="graph-cap">
-      <span id="graph-caption">A learner scored 19 of 30 on Transformers. The three prerequisites in red are what Synapse asks them to review first.</span>
-      <span class="hint">Drag or use the arrow keys to turn the map.</span>
-    </figcaption>
-    <ul class="graph-fallback" id="graph-fallback" hidden></ul>
-  </figure>
+<section class="scene hero" id="top" data-scene="hero">
+  <div class="copy">
+    <h1>Synapse checks what you know before it&nbsp;teaches.</h1>
+    <p class="lede">An AI tutor for ten machine-learning topics. Every point of light here is one of the <span data-k="nodes">83</span> concepts it teaches, joined the way they depend on each other.</p>
+    <p class="act">
+      <a class="go" href="#check">Take the check</a>
+      <a class="quiet" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Read the code</a>
+    </p>
+  </div>
+  <p class="hint">Drag the sky to turn it</p>
+</section>
 
-  <div class="opening-text">
-    <h1 class="title">Synapse checks what you know before it teaches.</h1>
-    <p class="context">An AI tutor for ten machine-learning topics. Fifteen questions find the prerequisites you’re missing, then every answer is written for your level from textbook passages, found through a map of <span data-k="nodes">83</span> concepts.</p>
-    <div class="action">
-      <a class="btn primary" href="#check">Take the check</a>
-      <a class="btn quiet" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Read the code</a>
+<section class="scene" id="check" data-scene="check">
+  <div class="panel">
+    <h2>Fifteen questions find the gaps.</h2>
+    <div class="topics" id="topics" role="radiogroup" aria-label="Topic"></div>
+    <p class="sub">Tick what a learner got right.</p>
+    <div class="grid" id="grid" role="group" aria-label="Answer sheet"></div>
+    <div class="verdict" aria-live="polite">
+      <p class="score"><b id="pts">19</b><span>/30</span></p>
+      <p class="level" id="level">Intermediate, 63% mastery</p>
     </div>
+    <p class="review" id="review" aria-live="polite"></p>
   </div>
 </section>
 
-<!-- Hinge: the result turns over to show the answer sheet behind it (adapted from taste-skill, MIT) -->
-<div class="hinge" data-hinge aria-hidden="true">
-  <div class="hinge-scene">
-    <div class="hinge-base">
-      <div class="paper">
-        <p class="paper-head">Transformers, answer sheet</p>
-        <div class="paper-rows">
-          <p><span>Easy</span><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i></p>
-          <p><span>Medium</span><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i></i></p>
-          <p><span>Hard</span><i class="r"></i><i class="r"></i><i></i><i></i><i></i></p>
+<section class="scene" id="ask" data-scene="ask">
+  <div class="panel">
+    <h2>Ask, and the map widens the search.</h2>
+    <label class="sr" for="q">Your question</label>
+    <input id="q" type="text" value="How does backpropagation work?" autocomplete="off" spellcheck="false">
+    <p class="tries" id="tries">Try
+      <button type="button">How does backpropagation work?</button>,
+      <button type="button">How do embeddings work?</button>,
+      <button type="button">What is mode collapse?</button> or
+      <button type="button">Give a literature review of diffusion models</button>
+    </p>
+    <dl class="readout" aria-live="polite">
+      <div><dt>Found on the map</dt><dd id="a-match"></dd></div>
+      <div><dt>Also searched for</dt><dd id="a-expand"></dd></div>
+      <div><dt>Answered by</dt><dd id="a-model"></dd></div>
+    </dl>
+    <p class="after">Then it pulls textbook passages for those words, ranks them by how many of the concepts they mention, and streams back an answer written for the learner’s level.</p>
+  </div>
+</section>
+
+<section class="scene" id="modes" data-scene="modes">
+  <div class="panel center">
+    <h2>Six ways to explain it.</h2>
+    <div class="mode-names" id="mode-names" role="radiogroup" aria-label="Explain mode"></div>
+    <blockquote id="mode-quote" aria-live="polite"></blockquote>
+    <details class="prompt">
+      <summary>The whole prompt Synapse would send for the sheet above</summary>
+      <pre id="prompt"></pre>
+      <p class="note">Built by <code>build_tutoring_prompt</code> in <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/llm_client.py">llm_client.py</a>. The passage is a placeholder for the ones search finds.</p>
+    </details>
+  </div>
+</section>
+
+<section class="scene" id="visual" data-scene="visual">
+  <div class="panel wide">
+    <h2>It draws the hard parts, one step at a time.</h2>
+    <div class="reel-tabs" id="reel-tabs" role="tablist" aria-label="Visualization"></div>
+    <div class="reel">
+      <figure class="frame"><img id="frame" alt="" width="872" height="312" decoding="async"></figure>
+      <div class="reel-side">
+        <p class="caption" id="caption" aria-live="polite"></p>
+        <p class="aside" id="aside"></p>
+        <div class="track">
+          <button type="button" class="play" id="play" aria-pressed="false" aria-label="Play">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
+          </button>
+          <label class="sr" for="scrub">Step</label>
+          <input type="range" id="scrub" min="0" max="12" value="0" step="1">
+          <output id="step" for="scrub">1 / 13</output>
         </div>
       </div>
     </div>
-    <div class="hinge-top">
-      <div class="paper cover">
-        <p class="paper-score">19<small>/30</small></p>
-        <p class="paper-note">Review first: Vectors &amp; Embeddings, Sequence Modeling, Attention Mechanisms</p>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- 2. Try it: mark a sheet, everything below follows from it -->
-<section class="block" id="check">
-  <div class="wrap">
-    <h2>Mark an answer sheet and see what Synapse flags</h2>
-    <p class="intro">Each topic’s check has five easy, five medium and five hard questions, worth 1, 2 and 3 points. Tick the ones a learner got right. The rest of this page follows the sheet.</p>
-
-    <div class="desk">
-      <div class="sheet" role="group" aria-labelledby="sheet-title">
-        <div class="sheet-head">
-          <p class="sheet-title" id="sheet-title">Answer sheet</p>
-          <label class="topic-pick">
-            <span>Topic</span>
-            <select id="topic"></select>
-          </label>
-        </div>
-        <div class="rows" id="rows"></div>
-        <div class="presets">
-          <button type="button" class="chip" data-preset="weak">Mostly wrong</button>
-          <button type="button" class="chip" data-preset="mid">Middling</button>
-          <button type="button" class="chip" data-preset="strong">Nearly all right</button>
-        </div>
-      </div>
-
-      <div class="result" aria-live="polite">
-        <p class="score"><span id="pts">19</span><small>/30</small></p>
-        <p class="level" id="level">Intermediate, 63% mastery</p>
-        <p class="flag-head" id="flag-head">Review these first</p>
-        <ul class="flags" id="flags"></ul>
-        <p class="advice" id="advice"></p>
-        <p class="source">Scoring from <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/assessment.py"><code>assessment.py</code></a>, gaps from <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/gap_detector.py"><code>gap_detector.py</code></a>.</p>
-      </div>
-    </div>
   </div>
 </section>
 
-<!-- 3. Decision: where the score lands, as a proportional ruler (taste-skill data picture) -->
-<section class="block tight" id="score">
-  <div class="wrap">
-    <figure class="ruler-fig" data-picture aria-labelledby="ruler-title">
-      <h2 id="ruler-title">19 of 30 is Intermediate, and under 75% mastery, so three prerequisites are flagged.</h2>
-      <div class="ruler-box">
-        <svg class="ruler" id="ruler" aria-hidden="true"></svg>
-      </div>
-      <figcaption>Points set the level: 0–12 Beginner, 13–22 Intermediate, 23–30 Advanced. Mastery, the same score as a percentage, sets the gaps: under 50% flags all five prerequisites, under 75% the first three, and 75% or more none.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<!-- 4. Evidence: the route into the topic -->
-<section class="block alt" id="route">
-  <div class="wrap">
-    <h2 id="route-title">The route into Transformers</h2>
-    <p class="intro">Every topic sits on a route: five concepts it needs first and five it teaches. The tutor, the roadmap and the search all read this map.</p>
-    <ol class="route" id="route-list"></ol>
-    <p class="related" id="related"></p>
-  </div>
-</section>
-
-<!-- 5. Matched input and output: the real prompt for this learner (taste-skill "afterimage") -->
-<section class="block" id="prompt">
-  <div class="wrap">
-    <h2>The same question, written six ways</h2>
-    <p class="intro">Before the tutor answers, it builds one prompt from the sheet above: the level, the mastery, the gaps, the textbook passages and an explain mode. Pick a mode to see the prompt Synapse would send.</p>
-    <div class="prompt-desk">
-      <div class="modes" role="radiogroup" aria-label="Explain mode" id="modes"></div>
-      <figure class="prompt-doc">
-        <pre id="prompt-text"></pre>
-        <figcaption>Built by <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/llm_client.py"><code>build_tutoring_prompt</code></a> with your sheet filled in. The question goes separately as the user message; the passage is a placeholder for the ones search finds.</figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
-
-<!-- 6. Exception: which model answers a given question -->
-<section class="block alt" id="models">
-  <div class="wrap">
-    <h2>Short questions get the fast model</h2>
-    <p class="intro">A router reads each question and picks a model for its kind. Type one, or try an example.</p>
-    <div class="router">
-      <div class="router-in">
-        <label class="field-label" for="router-q">Question</label>
-        <input id="router-q" type="text" value="What is a CNN?" autocomplete="off" spellcheck="false">
-        <div class="examples" id="examples">
-          <button type="button" class="chip">What is a CNN?</button>
-          <button type="button" class="chip">How does attention help with long sentences?</button>
-          <button type="button" class="chip">Write a Python function for softmax</button>
-          <button type="button" class="chip">Derive the gradient of the loss</button>
-          <button type="button" class="chip">Give a literature review of diffusion models</button>
-        </div>
-        <fieldset class="pin">
-          <legend>Model chosen in the tutor</legend>
-          <label><input type="radio" name="pin" value="" checked> Server default</label>
-          <label><input type="radio" name="pin" value="groq"> Groq</label>
-          <label><input type="radio" name="pin" value="nvidia"> NVIDIA NIM</label>
-        </fieldset>
-      </div>
-      <div class="router-out" aria-live="polite">
-        <p class="kind" id="r-kind">Short factual question</p>
-        <p class="model" id="r-model">llama-3.1-8b-instant</p>
-        <p class="why" id="r-why"></p>
-        <p class="source">The same patterns as <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/ai/llm/router.py"><code>router.py</code></a>, read from the code when this page was built. If the chosen model fails before it writes anything, the next one answers.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 7. Scale change: the question's path, pinned and scrubbed -->
-<section class="path" id="path">
-  <div class="path-inner">
-    <div class="path-head">
-      <h2>From question to streamed answer</h2>
-      <p>Six stages run for every question. Scroll through them, or pick one.</p>
-      <ol class="path-steps" id="path-steps">
-        <li><button type="button" data-step="0">Recall the learner</button></li>
-        <li><button type="button" data-step="1">Widen the question</button></li>
-        <li><button type="button" data-step="2">Search the textbooks</button></li>
-        <li><button type="button" data-step="3">Rerank by concept</button></li>
-        <li><button type="button" data-step="4">Write for this learner</button></li>
-        <li><button type="button" data-step="5">Stream it back</button></li>
-      </ol>
-    </div>
-    <div class="path-panels" id="path-panels">
-      <article class="panel">
-        <h3>Recall the learner</h3>
-        <p>Weak and strong topics, recent mistakes, the last few messages, and the mastery and gaps saved by the check. An assessed level wins over the one the page sends.</p>
-<pre translate="no"><span class="c"># load_learner_context(username, topic)</span>
-summary = generate_student_summary(username)
-ctx["recent_context"] = get_recent_messages(username, topic)
-topic_data = load_user_profile(username).get(topic, {})
-ctx["gaps"]    = topic_data.get("knowledge_gaps", [])
-ctx["mastery"] = topic_data.get("mastery", 0)</pre>
-        <p class="source"><a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/streaming.py"><code>backend/api/v1/streaming.py</code></a></p>
-      </article>
-      <article class="panel">
-        <h3>Widen the question</h3>
-        <p>Concepts named in the question are found on the map. Their neighbours join the search, up to eight, so “self-attention” also searches for what it needs and what it leads to.</p>
-<pre translate="no">matched = [n for n in G.nodes() if n.lower() in question.lower()]
-for concept in matched:
-    neighbours |= nx.descendants(G, concept)
-    neighbours |= set(G.predecessors(concept))
-expansion = [c for c in neighbours - set(matched)][:8]</pre>
-        <p class="source"><a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/knowledge_graph.py"><code>backend/knowledge_graph.py</code></a>, shortened</p>
-      </article>
-      <article class="panel">
-        <h3>Search the textbooks</h3>
-        <p>The PDFs are cut into 800-character passages overlapping by 150, embedded with bge-large-en-v1.5 and indexed with FAISS. The widened question fetches twice as many passages as it needs.</p>
-<pre translate="no">EMBEDDING_MODEL = "BAAI/bge-large-en-v1.5"   <span class="c"># 1024 dims</span>
-CHUNK_SIZE      = 800
-fetch_k    = min(k * 2, len(chunks))
-raw_chunks = retrieve(expanded_query, index, chunks, fetch_k)</pre>
-        <p class="source"><a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/graph_rag.py"><code>backend/graph_rag.py</code></a></p>
-      </article>
-      <article class="panel">
-        <h3>Rerank by concept</h3>
-        <p>Each passage keeps its similarity score and gains a little for every map concept it mentions. The best five go to the model.</p>
-<pre translate="no">def _score(chunk):
-    text = chunk["text"].lower()
-    hits = sum(1 for term in all_graph_terms if term in text)
-    return chunk["relevance_score"] + hits * 0.08</pre>
-        <p class="source"><a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/graph_rag.py"><code>backend/graph_rag.py</code></a></p>
-      </article>
-      <article class="panel">
-        <h3>Write for this learner</h3>
-        <p>Everything above goes into the prompt you saw earlier. The router picks the model; the learner’s choice of provider comes first.</p>
-<pre translate="no">stream_tutoring_response(
-    topic=topic, level=level, mastery=learner["mastery"],
-    knowledge_gaps=learner["gaps"], retrieved_chunks=chunks,
-    student_question=question, provider=provider,
-    extra_system_instruction=EXPLAIN_MODE_PROMPTS[mode],
-    used=used)   <span class="c"># filled with the model that answered</span></pre>
-        <p class="source"><a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/agent.py"><code>backend/api/v1/agent.py</code></a></p>
-      </article>
-      <article class="panel">
-        <h3>Stream it back</h3>
-        <p>Each piece goes to the browser as the model writes it. Then come the passages it used, the model that wrote it and a done signal, and the exchange is saved for next time.</p>
-<pre translate="no">data: {"type": "chunk", "content": "## Explanation\nSelf"}
-data: {"type": "chunk", "content": "-attention lets each"}
-data: {"type": "sources", "sources": [{"source": "…pdf", "page": 42}]}
-data: {"type": "metadata", "metadata": {"provider": "groq"}}
-data: {"type": "done"}</pre>
-        <p class="source"><a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/streaming.py"><code>backend/api/v1/streaming.py</code></a></p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- 8. Playhead across a sequence (taste-skill "track") -->
-<section class="block" id="visual">
-  <div class="wrap">
-    <h2>Concepts drawn one step at a time</h2>
-    <p class="intro">Ask the Visual Engine about attention, a neural network, RAG, recursion, binary search or linked lists and it returns captioned frames it can also read aloud. These were rendered by the project’s own visualizers.</p>
-    <div class="player">
-      <div class="scenes" role="tablist" aria-label="Visualization" id="scenes"></div>
-      <div class="player-stage">
-        <div class="frame"><img id="frame" alt="" width="872" height="312" decoding="async"></div>
-        <div class="player-side">
-          <p class="caption" id="caption" aria-live="polite"></p>
-          <p class="aside" id="aside"></p>
-        </div>
-      </div>
-      <div class="track">
-        <button type="button" class="play" id="play" aria-pressed="false" aria-label="Play">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
-        </button>
-        <label class="sr" for="scrub">Step</label>
-        <input type="range" id="scrub" min="0" max="12" value="0" step="1">
-        <output id="step" for="scrub">1 / 13</output>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- 9. Consequence: how it's built and checked -->
-<section class="block alt" id="built">
-  <div class="wrap">
-    <h2>One request, four layers</h2>
-    <p class="intro">A React app talks to a FastAPI backend, whose routes call an AI core that holds the map, the search index, the diagnostic and the one model client. Everything is stored in JSON files unless PostgreSQL is switched on.</p>
-    <ol class="layers">
-      <li><h3>React 19 app</h3><p>Tutor with a model picker, assessments, roadmaps, notes, a whiteboard with Ask AI, a D3 concept map</p></li>
-      <li><h3>FastAPI backend</h3><p>JWT auth, rate limits, a prompt-injection filter, server-sent events</p></li>
-      <li><h3>AI core</h3><p>NetworkX map of <span data-k="nodes">83</span> concepts and <span data-k="edges">120</span> links, FAISS search, the diagnostic, the Visual Engine</p></li>
-      <li><h3>Models</h3><p>Groq’s Llama 3.3 70B and 3.1 8B, NVIDIA NIM or a local Ollama, Faster-Whisper and gTTS for voice</p></li>
-    </ol>
-    <p class="tests">Every push runs 72 backend tests and 17 React tests covering streaming, model routing, the tutor routes, assessments, search, notes, roadmaps and the Visual Engine. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">See the runs</a>.</p>
-  </div>
-</section>
-
-<!-- 10. Continue: run it -->
-<section class="block" id="run">
-  <div class="wrap narrow">
-    <h2>Run it yourself</h2>
-    <p class="intro">Needs Python 3.12, Node 22 or newer and a Groq API key in <code>backend/.env</code>. Put the textbook PDFs in <code>synapse_ai_tutor/data/books/</code> first.</p>
-<pre class="code" translate="no">git clone https://github.com/simran-kalkeri/synapse-ai-tutor.git
-cd synapse-ai-tutor
-pip install -r backend/requirements.txt \
-            -r synapse_ai_tutor/requirements.txt \
-            -r visual_engine/requirements.txt
-cp backend/.env.example backend/.env       <span class="c"># add GROQ_API_KEY and JWT_SECRET_KEY</span>
-
-cd backend &amp;&amp; uvicorn main:app --port 8000
-cd frontend &amp;&amp; npm install &amp;&amp; npm run dev  <span class="c"># http://localhost:5173</span></pre>
-    <p class="intro">On Windows, <code>.\start-dev.ps1</code> starts both. The full setup is in the <a href="https://github.com/simran-kalkeri/synapse-ai-tutor#installation--setup">README</a>.</p>
-    <a class="btn primary" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Open the repository</a>
+<section class="scene" id="built" data-scene="built">
+  <div class="panel">
+    <h2>Open source, and tested on every push.</h2>
+    <ul class="stack">
+      <li><b>React 19</b> for the tutor, the check, roadmaps, notes and a whiteboard you can ask about</li>
+      <li><b>FastAPI</b> streaming every answer as it is written</li>
+      <li><b>NetworkX and FAISS</b> for the map of <span data-k="nodes">83</span> concepts and the textbook search</li>
+      <li><b>Llama 3.3 70B and 3.1 8B</b> on Groq, NVIDIA NIM or a local Ollama</li>
+    </ul>
+    <p class="tests">72 backend and 17 React tests run on every push. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">See the runs</a></p>
+<pre class="run" translate="no">git clone https://github.com/simran-kalkeri/synapse-ai-tutor.git
+cd synapse-ai-tutor/backend &amp;&amp; uvicorn main:app --port 8000
+cd ../frontend &amp;&amp; npm install &amp;&amp; npm run dev</pre>
+    <p class="act">
+      <a class="go" href="https://github.com/simran-kalkeri/synapse-ai-tutor">Open the repository</a>
+      <a class="quiet" href="https://github.com/simran-kalkeri/synapse-ai-tutor#installation--setup">Full setup</a>
+    </p>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <p>Synapse was built by Team A2 for Gen AI Hackathon 2026 and is MIT licensed. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a> on GitHub. This page by Simran Kalkeri. Type: Figtree (SIL OFL).</p>
+  <p>Synapse was built by Team A2 for Gen AI Hackathon 2026 and is MIT licensed. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a> on GitHub. This page by Simran Kalkeri.</p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-<script src="assets/data.js?v=6" defer></script>
-<script src="assets/app.js?v=6" defer></script>
-<script type="module" src="assets/graph.js?v=6"></script>
+<script src="assets/data.js?v=7" defer></script>
+<script src="assets/app.js?v=7" defer></script>
+<script type="module" src="assets/graph.js?v=7"></script>
 </body>
 </html>
