@@ -112,21 +112,24 @@ def expand_query(question: str, topic: str, depth: int = 2) -> dict:
         # Fall back to the topic node itself
         matched = [topic] if topic in G else []
 
-    # 3. Collect neighbourhood
-    neighbours = set()
+    # 3. Collect the neighbourhood with its distance in hops
+    hops: dict = {}
     for concept in matched:
         if concept not in G:
             continue
-        # Out-neighbours (concepts this concept leads to)
-        for successor in nx.descendants(G, concept) if depth > 1 else G.successors(concept):
-            neighbours.add(successor)
+        # Out-neighbours (concepts this concept leads to), up to depth hops
+        for successor, d in nx.single_source_shortest_path_length(G, concept, cutoff=depth).items():
+            hops[successor] = min(d, hops.get(successor, d))
         # In-neighbours (prerequisites)
         for predecessor in G.predecessors(concept):
-            neighbours.add(predecessor)
+            hops[predecessor] = 1
 
-    # Remove the matched nodes themselves and pure topic nodes for cleaner terms
-    expansion_concepts = list(neighbours - set(matched))
-    expansion_concepts = [c for c in expansion_concepts if c != topic][:8]
+    # Remove the matched nodes and the topic itself, then keep the nearest eight.
+    # Ties go by name, so the same question always searches the same concepts.
+    expansion_concepts = sorted(
+        (c for c in hops if c not in matched and c != topic),
+        key=lambda c: (hops[c], c),
+    )[:8]
 
     # 4. Build expanded query string
     all_terms = [question] + matched + expansion_concepts

@@ -167,6 +167,12 @@ mkdir -p synapse_ai_tutor/data/books
 cp *.pdf synapse_ai_tutor/data/books/
 ```
 
+Then generate the concept map the search uses to widen questions (also git-ignored). Without it, search falls back to the plain question:
+
+```bash
+python synapse_ai_tutor/scripts/generate_knowledge_graph.py
+```
+
 The first start chunks the PDFs, generates embeddings and builds the FAISS index. Later starts load the cache. Set `SKIP_RAG_INIT=1` to start the API without the RAG pipeline.
 
 ### 4. Frontend
