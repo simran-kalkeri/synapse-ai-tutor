@@ -12,6 +12,1273 @@ window.SYNAPSE = {
   "nodes": 83,
   "edges": 120
  },
+ "graph3d": {
+  "nodes": [
+   {
+    "id": "API Usage",
+    "topic": false,
+    "p": [
+     -0.4685,
+     0.8909,
+     0.3891
+    ]
+   },
+   {
+    "id": "Activation Functions",
+    "topic": false,
+    "p": [
+     0.1839,
+     -0.35,
+     0.1489
+    ]
+   },
+   {
+    "id": "Adversarial Training",
+    "topic": false,
+    "p": [
+     -0.4562,
+     -0.3993,
+     0.5701
+    ]
+   },
+   {
+    "id": "Attention Mechanisms",
+    "topic": false,
+    "p": [
+     -0.0644,
+     0.2707,
+     -0.3105
+    ]
+   },
+   {
+    "id": "Backpropagation",
+    "topic": false,
+    "p": [
+     -0.2189,
+     -0.3217,
+     0.1878
+    ]
+   },
+   {
+    "id": "Backpropagation Through Time",
+    "topic": false,
+    "p": [
+     -0.0101,
+     -0.704,
+     -0.5153
+    ]
+   },
+   {
+    "id": "CNNs",
+    "topic": true,
+    "p": [
+     0.4174,
+     -0.4395,
+     -0.1387
+    ]
+   },
+   {
+    "id": "Calculus (Derivatives & Chain Rule)",
+    "topic": false,
+    "p": [
+     -0.1636,
+     -0.4148,
+     -0.0216
+    ]
+   },
+   {
+    "id": "Chain-of-Thought",
+    "topic": false,
+    "p": [
+     -0.336,
+     0.9733,
+     0.4667
+    ]
+   },
+   {
+    "id": "Chunk Strategies",
+    "topic": false,
+    "p": [
+     0.5426,
+     0.3971,
+     -0.7757
+    ]
+   },
+   {
+    "id": "Context Augmentation",
+    "topic": false,
+    "p": [
+     0.5189,
+     0.6451,
+     -0.5568
+    ]
+   },
+   {
+    "id": "Context Windows",
+    "topic": false,
+    "p": [
+     -0.1095,
+     0.6052,
+     0.1554
+    ]
+   },
+   {
+    "id": "Convolution Operations",
+    "topic": false,
+    "p": [
+     0.6903,
+     -0.5068,
+     -0.2613
+    ]
+   },
+   {
+    "id": "Data Preprocessing",
+    "topic": false,
+    "p": [
+     0.588,
+     0.5244,
+     -0.7177
+    ]
+   },
+   {
+    "id": "Deep Learning Basics",
+    "topic": false,
+    "p": [
+     -0.2595,
+     0.2781,
+     0.6311
+    ]
+   },
+   {
+    "id": "Denoising",
+    "topic": false,
+    "p": [
+     -0.0458,
+     -0.4257,
+     0.8359
+    ]
+   },
+   {
+    "id": "Diffusion Models",
+    "topic": true,
+    "p": [
+     -0.0194,
+     -0.3665,
+     0.5225
+    ]
+   },
+   {
+    "id": "Discriminator Network",
+    "topic": false,
+    "p": [
+     -0.5845,
+     -0.3292,
+     0.3978
+    ]
+   },
+   {
+    "id": "Embedding Models",
+    "topic": false,
+    "p": [
+     0.4339,
+     0.5026,
+     -0.8061
+    ]
+   },
+   {
+    "id": "Embeddings",
+    "topic": false,
+    "p": [
+     0.6301,
+     0.539,
+     -0.5509
+    ]
+   },
+   {
+    "id": "Emergent Abilities",
+    "topic": false,
+    "p": [
+     0.1129,
+     0.5702,
+     -0.0185
+    ]
+   },
+   {
+    "id": "Encoder-Decoder Architecture",
+    "topic": false,
+    "p": [
+     -0.2367,
+     0.1849,
+     -0.6586
+    ]
+   },
+   {
+    "id": "Ethical Considerations",
+    "topic": false,
+    "p": [
+     -0.1205,
+     0.1506,
+     0.7199
+    ]
+   },
+   {
+    "id": "Evaluation Metrics",
+    "topic": false,
+    "p": [
+     -0.2681,
+     0.1344,
+     0.6945
+    ]
+   },
+   {
+    "id": "Feature Extraction",
+    "topic": false,
+    "p": [
+     0.6726,
+     -0.6318,
+     -0.1879
+    ]
+   },
+   {
+    "id": "Feature Maps",
+    "topic": false,
+    "p": [
+     0.5882,
+     -0.6329,
+     -0.3097
+    ]
+   },
+   {
+    "id": "Few-Shot Learning",
+    "topic": false,
+    "p": [
+     -0.2183,
+     1.0,
+     0.3689
+    ]
+   },
+   {
+    "id": "Fine-Tuning and RAG",
+    "topic": true,
+    "p": [
+     0.3679,
+     0.3875,
+     -0.5257
+    ]
+   },
+   {
+    "id": "Forward Diffusion",
+    "topic": false,
+    "p": [
+     -0.0479,
+     -0.6429,
+     0.6817
+    ]
+   },
+   {
+    "id": "GANs",
+    "topic": true,
+    "p": [
+     -0.2772,
+     -0.2663,
+     0.3403
+    ]
+   },
+   {
+    "id": "GRU Architecture",
+    "topic": false,
+    "p": [
+     -0.0285,
+     -0.5978,
+     -0.6317
+    ]
+   },
+   {
+    "id": "Generative AI Fundamentals",
+    "topic": true,
+    "p": [
+     -0.1394,
+     0.1076,
+     0.4106
+    ]
+   },
+   {
+    "id": "Generative Modeling",
+    "topic": false,
+    "p": [
+     -0.1181,
+     -0.5451,
+     0.7723
+    ]
+   },
+   {
+    "id": "Generative vs Discriminative",
+    "topic": false,
+    "p": [
+     0.0083,
+     0.214,
+     0.6531
+    ]
+   },
+   {
+    "id": "Generator Network",
+    "topic": false,
+    "p": [
+     -0.4442,
+     -0.5067,
+     0.4703
+    ]
+   },
+   {
+    "id": "Hidden States",
+    "topic": false,
+    "p": [
+     -0.1456,
+     -0.6731,
+     -0.5791
+    ]
+   },
+   {
+    "id": "Image Processing Basics",
+    "topic": false,
+    "p": [
+     0.6309,
+     -0.6462,
+     -0.0517
+    ]
+   },
+   {
+    "id": "LLMs",
+    "topic": true,
+    "p": [
+     -0.05,
+     0.3453,
+     -0.0411
+    ]
+   },
+   {
+    "id": "LSTM Gates",
+    "topic": false,
+    "p": [
+     -0.2107,
+     -0.5556,
+     -0.6215
+    ]
+   },
+   {
+    "id": "Latent Diffusion",
+    "topic": false,
+    "p": [
+     0.1833,
+     -0.4931,
+     0.7288
+    ]
+   },
+   {
+    "id": "Latent Space",
+    "topic": false,
+    "p": [
+     -0.3722,
+     0.1932,
+     0.5842
+    ]
+   },
+   {
+    "id": "Layer Normalization",
+    "topic": false,
+    "p": [
+     -0.0951,
+     0.2446,
+     -0.6982
+    ]
+   },
+   {
+    "id": "Linear Algebra",
+    "topic": false,
+    "p": [
+     0.1337,
+     -0.3941,
+     -0.1706
+    ]
+   },
+   {
+    "id": "LoRA / QLoRA",
+    "topic": false,
+    "p": [
+     0.3735,
+     0.6194,
+     -0.7209
+    ]
+   },
+   {
+    "id": "Loss Functions",
+    "topic": false,
+    "p": [
+     -0.1721,
+     -0.1079,
+     0.2885
+    ]
+   },
+   {
+    "id": "Matrix Multiplication",
+    "topic": false,
+    "p": [
+     -0.2475,
+     0.0432,
+     -0.6884
+    ]
+   },
+   {
+    "id": "Mode Collapse",
+    "topic": false,
+    "p": [
+     -0.5346,
+     -0.2973,
+     0.527
+    ]
+   },
+   {
+    "id": "Multi-Head Attention",
+    "topic": false,
+    "p": [
+     0.0508,
+     0.0072,
+     -0.7548
+    ]
+   },
+   {
+    "id": "Natural Language Understanding",
+    "topic": false,
+    "p": [
+     -0.2715,
+     0.8875,
+     0.5783
+    ]
+   },
+   {
+    "id": "Neural Networks",
+    "topic": true,
+    "p": [
+     -0.0201,
+     -0.1948,
+     0.0569
+    ]
+   },
+   {
+    "id": "Noise Processes",
+    "topic": false,
+    "p": [
+     0.1066,
+     -0.3974,
+     0.812
+    ]
+   },
+   {
+    "id": "Optimization",
+    "topic": false,
+    "p": [
+     0.0286,
+     -0.4096,
+     0.084
+    ]
+   },
+   {
+    "id": "Optimization (Gradient Descent)",
+    "topic": false,
+    "p": [
+     -0.0508,
+     -0.491,
+     0.0724
+    ]
+   },
+   {
+    "id": "Output Formatting",
+    "topic": false,
+    "p": [
+     -0.42,
+     0.8581,
+     0.5271
+    ]
+   },
+   {
+    "id": "Perceptrons",
+    "topic": false,
+    "p": [
+     0.2327,
+     -0.1925,
+     0.1118
+    ]
+   },
+   {
+    "id": "Pooling Layers",
+    "topic": false,
+    "p": [
+     0.7139,
+     -0.5091,
+     -0.0988
+    ]
+   },
+   {
+    "id": "Positional Encoding",
+    "topic": false,
+    "p": [
+     -0.126,
+     0.1194,
+     -0.7745
+    ]
+   },
+   {
+    "id": "Pre-training",
+    "topic": false,
+    "p": [
+     -0.1083,
+     0.5986,
+     -0.1708
+    ]
+   },
+   {
+    "id": "Probability & Statistics",
+    "topic": false,
+    "p": [
+     -0.0346,
+     -0.1572,
+     0.3746
+    ]
+   },
+   {
+    "id": "Probability Distributions",
+    "topic": false,
+    "p": [
+     -0.2231,
+     0.0708,
+     0.1505
+    ]
+   },
+   {
+    "id": "Prompt Engineering",
+    "topic": true,
+    "p": [
+     -0.2372,
+     0.6914,
+     0.3409
+    ]
+   },
+   {
+    "id": "Prompt Templates",
+    "topic": false,
+    "p": [
+     -0.161,
+     0.9468,
+     0.4971
+    ]
+   },
+   {
+    "id": "Python Programming",
+    "topic": false,
+    "p": [
+     -0.0252,
+     -0.0104,
+     0.2606
+    ]
+   },
+   {
+    "id": "RNNs",
+    "topic": true,
+    "p": [
+     -0.0696,
+     -0.4341,
+     -0.3689
+    ]
+   },
+   {
+    "id": "Retrieval Pipeline",
+    "topic": false,
+    "p": [
+     0.646,
+     0.4143,
+     -0.6399
+    ]
+   },
+   {
+    "id": "Reverse Process",
+    "topic": false,
+    "p": [
+     0.1033,
+     -0.618,
+     0.6715
+    ]
+   },
+   {
+    "id": "Sampling Methods",
+    "topic": false,
+    "p": [
+     -0.1094,
+     0.2968,
+     0.644
+    ]
+   },
+   {
+    "id": "Scaling Laws",
+    "topic": false,
+    "p": [
+     0.0072,
+     0.6215,
+     -0.1003
+    ]
+   },
+   {
+    "id": "Score Matching",
+    "topic": false,
+    "p": [
+     0.041,
+     -0.5485,
+     0.7931
+    ]
+   },
+   {
+    "id": "Self-Attention",
+    "topic": false,
+    "p": [
+     -0.1075,
+     -0.0192,
+     -0.7605
+    ]
+   },
+   {
+    "id": "Sequence Modeling",
+    "topic": false,
+    "p": [
+     -0.0758,
+     -0.2201,
+     -0.5277
+    ]
+   },
+   {
+    "id": "Sequence-to-Sequence",
+    "topic": false,
+    "p": [
+     -0.1609,
+     -0.7254,
+     -0.4444
+    ]
+   },
+   {
+    "id": "Stride and Padding",
+    "topic": false,
+    "p": [
+     0.5485,
+     -0.7194,
+     -0.1771
+    ]
+   },
+   {
+    "id": "System Prompts",
+    "topic": false,
+    "p": [
+     -0.3664,
+     0.9726,
+     0.3147
+    ]
+   },
+   {
+    "id": "Token Prediction",
+    "topic": false,
+    "p": [
+     -0.2343,
+     0.5428,
+     -0.1381
+    ]
+   },
+   {
+    "id": "Tokenization",
+    "topic": false,
+    "p": [
+     -0.1969,
+     0.5924,
+     0.1245
+    ]
+   },
+   {
+    "id": "Transfer Learning",
+    "topic": false,
+    "p": [
+     0.4644,
+     -0.0298,
+     -0.3621
+    ]
+   },
+   {
+    "id": "Transformers",
+    "topic": true,
+    "p": [
+     -0.0311,
+     0.0593,
+     -0.4715
+    ]
+   },
+   {
+    "id": "Vanishing Gradients",
+    "topic": false,
+    "p": [
+     -0.2807,
+     -0.6256,
+     -0.5011
+    ]
+   },
+   {
+    "id": "Vector Databases",
+    "topic": false,
+    "p": [
+     0.5008,
+     0.628,
+     -0.6886
+    ]
+   },
+   {
+    "id": "Vectors & Embeddings",
+    "topic": false,
+    "p": [
+     0.0338,
+     0.1489,
+     -0.7472
+    ]
+   },
+   {
+    "id": "Wasserstein Distance",
+    "topic": false,
+    "p": [
+     -0.5329,
+     -0.4582,
+     0.3774
+    ]
+   },
+   {
+    "id": "Weight Initialization",
+    "topic": false,
+    "p": [
+     -0.2472,
+     -0.2695,
+     -0.0525
+    ]
+   }
+  ],
+  "edges": [
+   [
+    0,
+    60
+   ],
+   [
+    3,
+    37
+   ],
+   [
+    3,
+    77
+   ],
+   [
+    4,
+    29
+   ],
+   [
+    5,
+    63
+   ],
+   [
+    6,
+    12
+   ],
+   [
+    6,
+    25
+   ],
+   [
+    6,
+    49
+   ],
+   [
+    6,
+    55
+   ],
+   [
+    6,
+    72
+   ],
+   [
+    6,
+    76
+   ],
+   [
+    7,
+    49
+   ],
+   [
+    11,
+    60
+   ],
+   [
+    13,
+    27
+   ],
+   [
+    14,
+    31
+   ],
+   [
+    16,
+    15
+   ],
+   [
+    16,
+    28
+   ],
+   [
+    16,
+    29
+   ],
+   [
+    16,
+    31
+   ],
+   [
+    16,
+    39
+   ],
+   [
+    16,
+    65
+   ],
+   [
+    16,
+    68
+   ],
+   [
+    19,
+    27
+   ],
+   [
+    24,
+    6
+   ],
+   [
+    27,
+    9
+   ],
+   [
+    27,
+    10
+   ],
+   [
+    27,
+    18
+   ],
+   [
+    27,
+    37
+   ],
+   [
+    27,
+    43
+   ],
+   [
+    27,
+    64
+   ],
+   [
+    27,
+    77
+   ],
+   [
+    29,
+    2
+   ],
+   [
+    29,
+    16
+   ],
+   [
+    29,
+    17
+   ],
+   [
+    29,
+    31
+   ],
+   [
+    29,
+    34
+   ],
+   [
+    29,
+    46
+   ],
+   [
+    29,
+    49
+   ],
+   [
+    29,
+    81
+   ],
+   [
+    31,
+    16
+   ],
+   [
+    31,
+    22
+   ],
+   [
+    31,
+    23
+   ],
+   [
+    31,
+    29
+   ],
+   [
+    31,
+    33
+   ],
+   [
+    31,
+    37
+   ],
+   [
+    31,
+    40
+   ],
+   [
+    31,
+    60
+   ],
+   [
+    31,
+    66
+   ],
+   [
+    32,
+    16
+   ],
+   [
+    36,
+    6
+   ],
+   [
+    37,
+    11
+   ],
+   [
+    37,
+    20
+   ],
+   [
+    37,
+    27
+   ],
+   [
+    37,
+    31
+   ],
+   [
+    37,
+    57
+   ],
+   [
+    37,
+    60
+   ],
+   [
+    37,
+    67
+   ],
+   [
+    37,
+    74
+   ],
+   [
+    37,
+    77
+   ],
+   [
+    42,
+    6
+   ],
+   [
+    42,
+    49
+   ],
+   [
+    42,
+    63
+   ],
+   [
+    44,
+    29
+   ],
+   [
+    44,
+    31
+   ],
+   [
+    45,
+    77
+   ],
+   [
+    48,
+    60
+   ],
+   [
+    49,
+    1
+   ],
+   [
+    49,
+    4
+   ],
+   [
+    49,
+    6
+   ],
+   [
+    49,
+    16
+   ],
+   [
+    49,
+    29
+   ],
+   [
+    49,
+    31
+   ],
+   [
+    49,
+    37
+   ],
+   [
+    49,
+    44
+   ],
+   [
+    49,
+    54
+   ],
+   [
+    49,
+    63
+   ],
+   [
+    49,
+    77
+   ],
+   [
+    49,
+    82
+   ],
+   [
+    50,
+    16
+   ],
+   [
+    51,
+    6
+   ],
+   [
+    51,
+    16
+   ],
+   [
+    51,
+    29
+   ],
+   [
+    51,
+    63
+   ],
+   [
+    52,
+    49
+   ],
+   [
+    58,
+    16
+   ],
+   [
+    58,
+    31
+   ],
+   [
+    58,
+    49
+   ],
+   [
+    59,
+    29
+   ],
+   [
+    59,
+    37
+   ],
+   [
+    60,
+    8
+   ],
+   [
+    60,
+    26
+   ],
+   [
+    60,
+    31
+   ],
+   [
+    60,
+    37
+   ],
+   [
+    60,
+    53
+   ],
+   [
+    60,
+    61
+   ],
+   [
+    60,
+    73
+   ],
+   [
+    62,
+    31
+   ],
+   [
+    62,
+    49
+   ],
+   [
+    63,
+    30
+   ],
+   [
+    63,
+    35
+   ],
+   [
+    63,
+    38
+   ],
+   [
+    63,
+    49
+   ],
+   [
+    63,
+    71
+   ],
+   [
+    63,
+    77
+   ],
+   [
+    63,
+    78
+   ],
+   [
+    70,
+    63
+   ],
+   [
+    70,
+    77
+   ],
+   [
+    75,
+    37
+   ],
+   [
+    75,
+    60
+   ],
+   [
+    76,
+    27
+   ],
+   [
+    77,
+    21
+   ],
+   [
+    77,
+    27
+   ],
+   [
+    77,
+    37
+   ],
+   [
+    77,
+    41
+   ],
+   [
+    77,
+    47
+   ],
+   [
+    77,
+    56
+   ],
+   [
+    77,
+    63
+   ],
+   [
+    77,
+    69
+   ],
+   [
+    79,
+    27
+   ],
+   [
+    80,
+    77
+   ]
+  ]
+ },
+ "routing": {
+  "patterns": {
+   "DEEP_RESEARCH_PATTERNS": "\\b(research|survey|state of the art|compare.*approaches|literature review|limitations of|critique|analyse in depth|comprehensive|sota|frontier|cutting.?edge|paper|novel|recent advances)\\b",
+   "CODE_PATTERNS": "\\b(code|implement|program|function|class|algorithm|debug|syntax|python|javascript|typescript|java|c\\+\\+|rust|golang|sql|query|\\bdef\\b|\\bclass\\b|\\bfor\\b.{0,20}\\bloop\\b|write a|show me how to)\\b",
+   "MATH_PATTERNS": "\\b(derive|proof|prove|equation|formula|integral|derivative|gradient|matrix|eigenvalue|vector|probability|statistics|theorem|solve|calculate|differentiate|backprop|chain rule|loss function|regularization|convex|optimize|minimiz)\\b",
+   "SIMPLE_PATTERNS": "^(what is|what are|define|who is|when was|where is|list|name|give me|examples? of|what does .{1,30} mean)\\b"
+  },
+  "simpleMaxWords": 12,
+  "models": {
+   "simple": "llama-3.1-8b-instant",
+   "code": "llama-3.3-70b-versatile",
+   "math": "llama-3.3-70b-versatile",
+   "complex": "llama-3.3-70b-versatile",
+   "deep_research": "nvidia/nemotron-3-ultra-550b-a55b"
+  },
+  "providers": {
+   "simple": "groq",
+   "code": "groq",
+   "math": "groq",
+   "complex": "groq",
+   "deep_research": "nvidia"
+  },
+  "groq": {
+   "simple": "llama-3.1-8b-instant",
+   "code": "llama-3.3-70b-versatile",
+   "math": "llama-3.3-70b-versatile",
+   "complex": "llama-3.3-70b-versatile"
+  }
+ },
+ "prompts": {
+  "Beginner": "=== Response Tone ===\n§MODE§\n\nYou are Synapse, an expert adaptive AI tutor.\n\n=== Student Profile ===\nTopic: §TOPIC§\nLevel: Beginner\nCurrent Mastery: §MASTERY§%\nKnowledge Gaps to Address: §GAPS§\n\n\n=== Adaptive Teaching Rules ===\n- Use simple, everyday language with no assumed knowledge\n- Explain every technical term when first introduced\n- Use analogies and metaphors extensively\n- Avoid or minimize mathematical notation; favor intuitive explanations\n- Break concepts into very small, digestible steps\n- Be encouraging and patient\n- Use real-world examples that anyone can relate to\n\n=== Reference Material (from textbooks) ===\n\n--- Source 1: §SOURCE§ (Page §PAGE§) ---\n§PASSAGE§\n\n\n=== Response Structure ===\nYour response MUST include these four sections with exact headers:\n\n## Explanation\nA clear, level-appropriate explanation of the concept.\n\n## Analogy\nA relatable real-world analogy that makes the concept intuitive.\n\n## Worked Example\nA concrete step-by-step example (include code or math where appropriate for the level).\n\n## Practice Questions\n2-3 practice questions the student can answer to test understanding.\n\nBe thorough, encouraging, and fully adapted to Beginner level.",
+  "Intermediate": "=== Response Tone ===\n§MODE§\n\nYou are Synapse, an expert adaptive AI tutor.\n\n=== Student Profile ===\nTopic: §TOPIC§\nLevel: Intermediate\nCurrent Mastery: §MASTERY§%\nKnowledge Gaps to Address: §GAPS§\n\n\n=== Adaptive Teaching Rules ===\n- Use technical language but explain advanced concepts\n- Provide practical, hands-on examples with code snippets\n- Include moderate mathematical notation where it helps understanding\n- Connect concepts to real-world applications and industry use cases\n- Reference best practices and common patterns\n- Balance theory with practical implementation\n\n=== Reference Material (from textbooks) ===\n\n--- Source 1: §SOURCE§ (Page §PAGE§) ---\n§PASSAGE§\n\n\n=== Response Structure ===\nYour response MUST include these four sections with exact headers:\n\n## Explanation\nA clear, level-appropriate explanation of the concept.\n\n## Analogy\nA relatable real-world analogy that makes the concept intuitive.\n\n## Worked Example\nA concrete step-by-step example (include code or math where appropriate for the level).\n\n## Practice Questions\n2-3 practice questions the student can answer to test understanding.\n\nBe thorough, encouraging, and fully adapted to Intermediate level.",
+  "Advanced": "=== Response Tone ===\n§MODE§\n\nYou are Synapse, an expert adaptive AI tutor.\n\n=== Student Profile ===\nTopic: §TOPIC§\nLevel: Advanced\nCurrent Mastery: §MASTERY§%\nKnowledge Gaps to Address: §GAPS§\n\n\n=== Adaptive Teaching Rules ===\n- Use formal technical terminology freely and precisely\n- Include mathematical formulations, proofs, and derivations where relevant\n- Discuss cutting-edge research and recent advancements\n- Provide deep theoretical insights and analysis\n- Discuss trade-offs, edge cases, and design decisions\n- Reference academic papers and advanced resources when appropriate\n- Engage in nuanced, research-level technical discussion\n\n=== Reference Material (from textbooks) ===\n\n--- Source 1: §SOURCE§ (Page §PAGE§) ---\n§PASSAGE§\n\n\n=== Response Structure ===\nYour response MUST include these four sections with exact headers:\n\n## Explanation\nA clear, level-appropriate explanation of the concept.\n\n## Analogy\nA relatable real-world analogy that makes the concept intuitive.\n\n## Worked Example\nA concrete step-by-step example (include code or math where appropriate for the level).\n\n## Practice Questions\n2-3 practice questions the student can answer to test understanding.\n\nBe thorough, encouraging, and fully adapted to Advanced level."
+ },
  "prerequisites": {
   "Neural Networks": {
    "prerequisites": [
@@ -266,7 +1533,7 @@ window.SYNAPSE = {
     },
     {
      "src": "frames/transformer-01.webp",
-     "w": 670,
+     "w": 671,
      "h": 273,
      "caption": "Tokens: ['The', 'cat', 'sat', 'on', 'the', 'mat']\nFed into the embedding lookup table."
     },
@@ -440,61 +1707,61 @@ window.SYNAPSE = {
    "frames": [
     {
      "src": "frames/recursion-00.webp",
-     "w": 484,
+     "w": 485,
      "h": 350,
      "caption": "factorial(4) pushed to call stack   depth=1"
     },
     {
      "src": "frames/recursion-01.webp",
-     "w": 484,
+     "w": 485,
      "h": 350,
      "caption": "factorial(3) pushed to call stack   depth=2"
     },
     {
      "src": "frames/recursion-02.webp",
-     "w": 484,
+     "w": 485,
      "h": 350,
      "caption": "factorial(2) pushed to call stack   depth=3"
     },
     {
      "src": "frames/recursion-03.webp",
-     "w": 484,
+     "w": 485,
      "h": 381,
      "caption": "factorial(1) pushed to call stack   depth=4"
     },
     {
      "src": "frames/recursion-04.webp",
-     "w": 484,
+     "w": 485,
      "h": 446,
      "caption": "factorial(0) pushed to call stack   depth=5"
     },
     {
      "src": "frames/recursion-05.webp",
-     "w": 484,
+     "w": 485,
      "h": 446,
      "caption": "factorial(0) = 1 (base case) returned"
     },
     {
      "src": "frames/recursion-06.webp",
-     "w": 484,
+     "w": 485,
      "h": 446,
      "caption": "factorial(1) = 1 × factorial(0) = 1 × 1 = 1 returned"
     },
     {
      "src": "frames/recursion-07.webp",
-     "w": 484,
+     "w": 485,
      "h": 446,
      "caption": "factorial(2) = 2 × factorial(1) = 2 × 1 = 2 returned"
     },
     {
      "src": "frames/recursion-08.webp",
-     "w": 484,
+     "w": 485,
      "h": 446,
      "caption": "factorial(3) = 3 × factorial(2) = 3 × 2 = 6 returned"
     },
     {
      "src": "frames/recursion-09.webp",
-     "w": 484,
+     "w": 485,
      "h": 446,
      "caption": "factorial(4) = 4 × factorial(3) = 4 × 6 = 24 returned"
     }
@@ -542,31 +1809,31 @@ window.SYNAPSE = {
    "frames": [
     {
      "src": "frames/linked_list-00.webp",
-     "w": 794,
+     "w": 795,
      "h": 314,
      "caption": "Initial list:  1 → 2 → 3 → 4 → NULL\nWe reverse this in-place using three pointers:\nprev  — tracks the already-reversed portion\ncurr  — the node currently being re-wired\nnext  — saves the rest of the list before we break the link"
     },
     {
      "src": "frames/linked_list-01.webp",
-     "w": 794,
+     "w": 795,
      "h": 314,
      "caption": "Step 1: Redirect 1's next pointer ← backward.\nReversed so far : NULL ← 1\nRemaining       : 2 → 3 → 4 → NULL\ncurr = 2   prev = 1"
     },
     {
      "src": "frames/linked_list-02.webp",
-     "w": 794,
+     "w": 795,
      "h": 314,
      "caption": "Step 2: Redirect 2's next pointer ← backward.\nReversed so far : NULL ← 1 ← 2\nRemaining       : 3 → 4 → NULL\ncurr = 3   prev = 2"
     },
     {
      "src": "frames/linked_list-03.webp",
-     "w": 794,
+     "w": 795,
      "h": 314,
      "caption": "Step 3: Redirect 3's next pointer ← backward.\nReversed so far : NULL ← 1 ← 2 ← 3\nRemaining       : 4 → NULL\ncurr = 4   prev = 3"
     },
     {
      "src": "frames/linked_list-04.webp",
-     "w": 794,
+     "w": 795,
      "h": 314,
      "caption": "Step 4: All nodes reversed!\nFinal list : NULL ← 1 ← 2 ← 3 ← 4\nNew head   = 4"
     }

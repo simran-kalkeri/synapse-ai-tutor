@@ -4,7 +4,7 @@ Writes site/assets/data.js (the prerequisite map and the diagnostic's scoring
 rules) and site/frames/ (real Visual Engine frames rendered by the visualizers
 in visual_engine/visualizers/). Nothing here calls an LLM or needs an API key.
 
-    pip install matplotlib pillow numpy
+    pip install matplotlib pillow numpy networkx requests
     python site/build_data.py
 """
 
@@ -101,9 +101,52 @@ for topic, d in gaps.PREREQUISITE_MAP.items():
         nodes.add(rel); links.add((topic, rel)); links.add((rel, topic))
 edges = len(links)
 
+# --- A fixed 3D layout of the knowledge graph for the opening view -----------------
+
+import networkx as nx  # noqa: E402
+
+G = nx.Graph()
+G.add_nodes_from(sorted(nodes))
+G.add_edges_from(sorted({tuple(sorted(pair)) for pair in links}))
+pos = nx.spring_layout(G, dim=3, seed=11, k=0.42, iterations=200)
+order = sorted(nodes)
+graph3d = {
+    "nodes": [{"id": n, "topic": n in gaps.PREREQUISITE_MAP,
+               "p": [round(float(c), 4) for c in pos[n]]} for n in order],
+    "edges": [[order.index(a), order.index(b)] for a, b in sorted(links)],
+}
+
+# --- The model router's own patterns and models -------------------------------------
+
+sys.path.insert(0, str(ROOT / "synapse_ai_tutor"))
+router = load("router", ROOT / "synapse_ai_tutor/ai/llm/router.py")
+routing = {
+    "patterns": {name: router.__dict__[name].pattern for name in
+                 ("DEEP_RESEARCH_PATTERNS", "CODE_PATTERNS", "MATH_PATTERNS", "SIMPLE_PATTERNS")},
+    "simpleMaxWords": router._SIMPLE_MAX_WORDS,
+    "models": router.ROUTER_MODELS,
+    "providers": router.ROUTER_PROVIDERS,
+    "groq": router.GROQ_MODELS,
+}
+
+# --- The tutoring prompt, built by the app's own function with placeholders --------
+
+llm = load("llm_client", ROOT / "synapse_ai_tutor/backend/llm_client.py")
+prompts = {}
+for level in ("Beginner", "Intermediate", "Advanced"):
+    system_prompt, _ = llm.build_tutoring_prompt(
+        "\u00a7TOPIC\u00a7", level, ["\u00a7GAPS\u00a7"],
+        [{"source": "\u00a7SOURCE\u00a7", "page": "\u00a7PAGE\u00a7", "text": "\u00a7PASSAGE\u00a7"}],
+        mastery=987654, extra_system_instruction="\u00a7MODE\u00a7",
+    )
+    prompts[level] = system_prompt.replace("987654", "\u00a7MASTERY\u00a7")
+
 data = {
     "modes": modes,
     "graph": {"nodes": len(nodes), "edges": edges},
+    "graph3d": graph3d,
+    "routing": routing,
+    "prompts": prompts,
     "prerequisites": gaps.PREREQUISITE_MAP,
     "weights": assessment.DIFFICULTY_WEIGHTS,
     "maxScore": assessment.MAX_SCORE_PER_TOPIC,
