@@ -125,14 +125,13 @@ def select_model(
         )
         return override_model, inferred_provider
 
-    model, _qtype, provider = get_model_for_query(query)
+    model, qtype, provider = get_model_for_query(query)
 
-    if override_provider:
-        # Caller wants a specific provider — pick the best model for that provider
-        if override_provider == "nvidia":
-            return NVIDIA_MODELS["deep_research"], "nvidia"
-        # Default to groq complex if provider pinned but no override model
-        if override_provider == "groq":
-            return GROQ_MODELS["complex"], "groq"
+    if override_provider == "nvidia":
+        return NVIDIA_MODELS["deep_research"], "nvidia"
+    if override_provider == "groq":
+        # Stay on Groq, but still use the Groq tier for this kind of question
+        # (research-style questions get the strongest Groq model)
+        return GROQ_MODELS.get(qtype, GROQ_MODELS["complex"]), "groq"
 
     return model, provider

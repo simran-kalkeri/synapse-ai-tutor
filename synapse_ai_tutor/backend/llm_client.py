@@ -19,11 +19,11 @@ GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 # LLM Router — auto-selects model based on query type
 try:
-    from ai.llm.router import get_model_for_query as _route_query  # type: ignore
+    from ai.llm.router import select_model as _select_model  # type: ignore
     _ROUTER_AVAILABLE = True
 except ImportError:
     _ROUTER_AVAILABLE = False
-    _route_query = None  # type: ignore
+    _select_model = None  # type: ignore
 
 # Ollama (fallback)
 OLLAMA_ENABLED = os.getenv("OLLAMA_ENABLED", "false").lower() in ("true", "1", "yes")
@@ -187,6 +187,44 @@ def _call_nvidia(prompt: str, system_prompt: str, temperature: float, max_tokens
     return resp.json()["choices"][0]["message"]["content"].strip()
 
 
+def _route(prompt: str, model: str = None, provider: str = None) -> list:
+    """The (provider, model) pairs to try for this prompt, in order.
+
+    The router picks a model for the kind of question: simple factual questions
+    go to Llama 3.1 8B, code, maths and conceptual ones to Llama 3.3 70B, and
+    research-style ones to NVIDIA NIM when it is configured. A provider the
+    learner chose comes first and keeps the router's tier within it. If the
+    routed Groq model fails, the default Groq model is tried next.
+    """
+    routed_provider, groq_model = None, None
+    if not model and _ROUTER_AVAILABLE and _select_model is not None:
+        try:
+            pinned = provider if provider in ("groq", "nvidia") else None
+            r_model, r_provider = _select_model(prompt, override_provider=pinned)
+            routed_provider = r_provider
+            if r_provider == "groq":
+                groq_model = r_model
+        except Exception:
+            pass  # routing is an optimisation; fall back to the defaults
+
+    first = provider
+    if not first and routed_provider == "nvidia" and _nvidia_config()[0]:
+        first = "nvidia"
+
+    attempts = []
+    for name in _provider_order(first):
+        if name == "groq":
+            chosen = model or groq_model or GROQ_MODEL
+            attempts.append(("groq", chosen))
+            if chosen != GROQ_MODEL and not model:
+                attempts.append(("groq", GROQ_MODEL))
+        elif name == "nvidia":
+            attempts.append(("nvidia", _nvidia_config()[1]))
+        else:
+            attempts.append(("ollama", model or DEFAULT_MODEL))
+    return attempts
+
+
 def generate_response(
     prompt: str,
     system_prompt: str = None,
@@ -196,49 +234,23 @@ def generate_response(
     provider: str = None,
 ) -> str:
     """
-    Generate a response from the LLM.
-    provider='nvidia' → NVIDIA NIM (Nemotron).
-    provider='groq' or None → Ollama (primary) → Groq (fallback).
-
-    Returns generated text or an error/fallback magic string.
+    Generate a response from the LLM, trying the routed providers in order
+    (see _route). Returns the text, or "__LLM_OFFLINE__" if none answers.
     """
-    # NVIDIA explicit route
-    if provider == "nvidia":
+    for name, name_model in _route(prompt, model, provider):
         try:
-            return _call_nvidia(prompt, system_prompt or "", temperature, max_tokens)
-        except Exception as e:
-            # Fall through to Groq if NVIDIA fails
-            pass
-
-    # Auto-select model via router when not explicitly specified
-    resolved_model = model
-    if resolved_model is None and _ROUTER_AVAILABLE and _route_query is not None:
-        try:
-            resolved_model, _query_type = _route_query(prompt)
+            if name == "nvidia":
+                text = _call_nvidia(prompt, system_prompt or "", temperature, max_tokens)
+            elif name == "ollama":
+                text = _call_ollama(prompt, system_prompt or "", temperature, max_tokens, name_model)
+            else:
+                text = _call_groq(prompt, system_prompt or "", temperature, max_tokens, name_model)
         except Exception:
-            resolved_model = None  # fall through to default model
-
-    # Try Ollama first (primary provider)
-    if OLLAMA_ENABLED:
-        try:
-            return _call_ollama(prompt, system_prompt or "", temperature, max_tokens, resolved_model)
-        except requests.exceptions.ConnectionError:
-            pass  # Fall through to Groq
-        except requests.exceptions.Timeout:
-            return "__LLM_TIMEOUT__"
-        except Exception:
-            pass  # Fall through to Groq
-
-    # Try Groq as fallback
-    groq_key = _get_groq_key()
-    if groq_key:
-        try:
-            return _call_groq(prompt, system_prompt or "", temperature, max_tokens, resolved_model)
-        except Exception:
-            pass
-
-    # No providers available
+            continue
+        if text:
+            return text
     return "__LLM_OFFLINE__"
+
 
 # ── Streaming ────────────────────────────────────────────────────────────────
 
@@ -251,7 +263,7 @@ class LLMStreamError(Exception):
 
 
 PROVIDER_LABELS = {
-    "groq": "Groq · Llama 3.3 70B",
+    "groq": "Groq · Llama 3",
     "nvidia": "NVIDIA NIM · Nemotron",
     "ollama": "Ollama (local)",
 }
@@ -375,8 +387,8 @@ def stream_response(
 ):
     """Yield the answer in pieces as the model writes it.
 
-    Tries the chosen provider first and moves on to the next only if one fails
-    before sending any text. `used`, if given, is filled with the provider and
+    Tries the routed providers and models in order (see _route) and moves on to
+    the next only if one fails before sending any text. `used`, if given, is filled with the provider and
     model that actually answered. Raises LLMUnavailable when no provider
     answers, and LLMStreamError when one stops part-way through.
     """
@@ -384,13 +396,7 @@ def stream_response(
     used["requested_provider"] = provider
     streams = {"groq": _stream_groq, "nvidia": _stream_nvidia, "ollama": _stream_ollama}
     errors = []
-    for name in _provider_order(provider):
-        if name == "nvidia":
-            name_model = _nvidia_config()[1]
-        elif name == "ollama":
-            name_model = model or DEFAULT_MODEL
-        else:
-            name_model = model or GROQ_MODEL
+    for name, name_model in _route(prompt, model, provider):
         produced = False
         try:
             for piece in streams[name](prompt, system_prompt or "", temperature, max_tokens, name_model):
@@ -402,11 +408,11 @@ def stream_response(
                 yield piece
             if produced:
                 return
-            errors.append(f"{name}: empty response")
+            errors.append(f"{name} ({name_model}): empty response")
         except Exception as exc:
             if produced:
                 raise LLMStreamError(f"{name} stopped part-way: {exc}") from exc
-            errors.append(f"{name}: {exc}")
+            errors.append(f"{name} ({name_model}): {exc}")
     raise LLMUnavailable("; ".join(errors) or "no provider configured")
 
 

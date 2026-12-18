@@ -194,7 +194,8 @@ function providerLabel(id: string | null | undefined, providers: ProviderInfo[])
 function answeredBy(meta: AnswerMeta, providers: ProviderInfo[]): string | null {
   if (meta.fallback_used) return 'No model was reachable, so this answer shows textbook passages instead.'
   if (!meta.provider) return null
-  const used = providerLabel(meta.provider, providers)
+  // The router picks the model for the kind of question, so name the exact one
+  const used = `${providerLabel(meta.provider, providers)}${meta.model ? ` (${meta.model})` : ''}`
   if (meta.requested_provider && meta.requested_provider !== meta.provider) {
     return `Answered by ${used}. ${providerLabel(meta.requested_provider, providers)} didn't respond, so Synapse switched.`
   }
@@ -262,7 +263,7 @@ function AssistantMessage({ msg, topic, providers }: { msg: Message; topic: stri
 
         {/* Which model answered */}
         {!msg.streaming && msg.meta && answeredBy(msg.meta, providers) && (
-          <div title={msg.meta.model ?? undefined} style={{ marginTop: 10, fontSize: 12, color: 'var(--text-muted)' }}>
+          <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text-muted)' }}>
             {answeredBy(msg.meta, providers)}
           </div>
         )}

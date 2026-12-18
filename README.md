@@ -57,7 +57,7 @@ Built as a team project for **Gen AI Hackathon 2026 (Team A2)**.
 - **GraphRAG:** knowledge-graph (NetworkX) query expansion before FAISS vector search, then reranking.
 - **Hybrid retrieval building blocks:** BM25 + dense retrieval, a cross-encoder reranker, context compression and citation generation (`synapse_ai_tutor/ai/rag/`).
 - **Embeddings:** `BAAI/bge-large-en-v1.5` (sentence-transformers). Chunks are 800 characters with 150 overlap, top-k 5, and are cached so the FAISS index is only built once.
-- **Multi-provider LLM routing:** Groq (`llama-3.3-70b-versatile`) is the primary provider, with NVIDIA NIM (`nvidia/nemotron-3-ultra-550b-a55b`, OpenAI-compatible) and Ollama (local) as alternatives. Learners pick one in the tutor (`GET /api/v1/tutor/providers` lists those configured); if it fails before answering, the next one takes over, and each answer says which model wrote it.
+- **Multi-provider LLM routing:** Groq (`llama-3.3-70b-versatile`) is the primary provider, with NVIDIA NIM (`nvidia/nemotron-3-ultra-550b-a55b`, OpenAI-compatible) and Ollama (local) as alternatives. Learners pick one in the tutor (`GET /api/v1/tutor/providers` lists those configured); if it fails before answering, the next one takes over, and each answer says which model wrote it. A router (`synapse_ai_tutor/ai/llm/router.py`) picks the model for each question: short factual questions go to Llama 3.1 8B, code, maths and conceptual ones to Llama 3.3 70B, and research-style ones to NVIDIA NIM when no provider is chosen and NIM is configured. If the routed model fails, the default one answers.
 - **Response quality checks:** `/api/v1/eval/measure` gives a lightweight RAGAS-style groundedness / faithfulness / retrieval-precision score. `/api/v1/eval/stats` reports satisfaction ratings.
 
 ### Platform
@@ -345,7 +345,7 @@ GET /health
 
 Backend tests live in `tests/`. They need no database, API key or search index; the model and the search index are replaced with scripted stand-ins. They cover:
 
-- token streaming (each piece reaches the client before the model finishes) and provider choice and fallback
+- token streaming (each piece reaches the client before the model finishes), provider choice and fallback, and model routing by question type
 - the tutor and agent routes: GraphRAG passages, the learner's level and gaps, explain modes, sources, saved conversation
 - the whiteboard's Ask AI endpoint and the provider list
 - assessment saving, RAG search, notes, roadmaps and the dashboard's recent activity
@@ -414,7 +414,6 @@ Based on the open items in `improvements.txt`, `docker-compose.pg.yml` and `LEGA
 - [ ] **PostgreSQL wiring:** activate the SQLAlchemy repositories for users and progress (`PGProgressRepository` is still an empty shell) and merge the duplicate Alembic revisions.
 - [ ] **Background worker:** implement `workers/celery_app.py` for TTS, notes and embedding jobs.
 - [ ] **Consolidate duplicates:** keep one LLM client and one RAG implementation (`synapse_ai_tutor/backend/` vs `synapse_ai_tutor/ai/`).
-- [ ] **Model routing:** `generate_response` unpacks the router's three return values into two, so the router always fails and every question uses the default model. Fix it, then decide which questions should go to the smaller model.
 - [ ] **Frontend polish:** add token refresh on hydrate and type the API responses.
 - [ ] **Broader test coverage:** tests for the React app, and for the voice, mentor, revision and study-session routes.
 - [ ] **More visuals:** CNN, GAN and diffusion-model visualizers.
