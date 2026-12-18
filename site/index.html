@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=4">
+<link rel="stylesheet" href="assets/style.css?v=5">
 <script>
   (function () {
     var t = localStorage.getItem("synapse-theme");
@@ -123,7 +123,7 @@
 <section class="block alt" id="ask">
   <div class="wrap">
     <h2>What happens when you ask a question</h2>
-    <p class="intro">The tutor route in the FastAPI backend runs these six stages for every question. Pick one to see the code that does it.</p>
+    <p class="intro">Both tutor routes in the FastAPI backend, the one the React tutor page calls and the plain explain route, run these six stages for every question. Pick one to see the code that does it.</p>
     <div class="stages">
       <div class="stage-tabs" role="tablist" aria-label="Stages" aria-orientation="vertical">
         <button type="button" role="tab" id="t-1" aria-controls="p-1" aria-selected="true"><span>1</span>Recall the learner</button>
@@ -137,17 +137,20 @@
         <div class="stage-panel" role="tabpanel" id="p-1" aria-labelledby="t-1" tabindex="0">
           <h3>Recall who is asking</h3>
           <p>The tutor loads what it knows about the learner: weak and strong topics, recent mistakes, the last messages on this topic, and the mastery and gaps saved for the topic.</p>
-<pre class="code" translate="no"><span class="c"># _stream_tutor_response()</span>
+<pre class="code" translate="no"><span class="c"># load_learner_context(username, topic)</span>
 summary = generate_student_summary(username)
-weak_topics     = summary.get("weak_topics", [])
-strong_topics   = summary.get("strong_topics", [])
-recent_mistakes = summary.get("recent_mistakes", [])
-recent_context  = get_recent_messages(username, topic) or []
+ctx["weak_topics"]     = summary.get("weak_topics", [])
+ctx["strong_topics"]   = summary.get("strong_topics", [])
+ctx["recent_mistakes"] = summary.get("recent_mistakes", [])
+ctx["recent_context"]  = get_recent_messages(username, topic) or []
 
-profile = load_user_profile(username)
-gaps    = profile.get(topic, {}).get("knowledge_gaps", [])
-mastery = profile.get(topic, {}).get("mastery", 0)</pre>
-          <p class="source">Source: <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/tutor.py"><code translate="no">backend/api/v1/tutor.py</code></a></p>
+topic_data = load_user_profile(username).get(topic, {})
+ctx["gaps"]    = topic_data.get("knowledge_gaps", [])
+ctx["mastery"] = topic_data.get("mastery", 0)
+level = topic_data.get("level")
+if level and level != "Not Assessed":
+    ctx["level"] = level   <span class="c"># the assessed level wins</span></pre>
+          <p class="source">Source: <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/streaming.py"><code translate="no">backend/api/v1/streaming.py</code></a>, shortened</p>
         </div>
 
         <div class="stage-panel" role="tabpanel" id="p-2" aria-labelledby="t-2" tabindex="0" hidden>
@@ -191,29 +194,31 @@ raw_chunks = sorted(raw_chunks, key=_score, reverse=True)</pre>
 
         <div class="stage-panel" role="tabpanel" id="p-5" aria-labelledby="t-5" tabindex="0" hidden>
           <h3>Write the answer for this learner</h3>
-          <p>Everything above goes into one prompt: the level, mastery and gaps, the learner’s history, the passages with their page numbers, and the explain mode’s instruction. Groq’s Llama 3.3 70B writes the answer; NVIDIA NIM or a local Ollama model can be used instead.</p>
-<pre class="code" translate="no">result = generate_tutoring_response(
-    topic=topic, level=level, mastery=mastery,
-    knowledge_gaps=gaps,
-    retrieved_chunks=chunks,
-    student_question=question,
-    weak_topics=weak_topics, strong_topics=strong_topics,
-    recent_mistakes=recent_mistakes, recent_context=recent_context,
-    extra_system_instruction=EXPLAIN_MODE_PROMPTS[explain_mode],
-)</pre>
-          <p class="source">Source: <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/tutor.py"><code translate="no">backend/api/v1/tutor.py</code></a>, <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/llm_client.py"><code translate="no">backend/llm_client.py</code></a></p>
+          <p>Everything above goes into one prompt: the level, mastery and gaps, the learner’s history, the passages with their page numbers, and the explain mode’s instruction. The learner picks the model in the tutor: Groq’s Llama 3.3 70B by default, or NVIDIA NIM or a local Ollama model when the server has them set up. If the chosen model fails before it starts writing, the next one takes over.</p>
+<pre class="code" translate="no">def _answer():
+    return stream_tutoring_response(
+        topic=topic, level=level, mastery=learner["mastery"],
+        knowledge_gaps=learner["gaps"],
+        retrieved_chunks=chunks,
+        student_question=question,
+        provider=provider,   <span class="c"># "groq" | "nvidia" | "ollama"</span>
+        extra_system_instruction=EXPLAIN_MODE_PROMPTS[explain_mode],
+        used=used,           <span class="c"># filled with the model that answered</span>
+    )</pre>
+          <p class="source">Source: <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/agent.py"><code translate="no">backend/api/v1/agent.py</code></a>, <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/synapse_ai_tutor/backend/llm_client.py"><code translate="no">backend/llm_client.py</code></a></p>
         </div>
 
         <div class="stage-panel" role="tabpanel" id="p-6" aria-labelledby="t-6" tabindex="0" hidden>
           <h3>Send it back as server-sent events</h3>
-          <p>The finished answer goes to the browser six words at a time, followed by the sources it used, which model wrote it, and a done signal. The exchange is then saved to the learner’s memory for next time.</p>
-<pre class="code" translate="no">data: {"type": "chunk", "content": "Self-attention lets each token "}
-data: {"type": "chunk", "content": "look at every other token in "}
+          <p>Each piece of the answer goes to the browser as soon as the model writes it, so the first words appear as soon as the model starts writing. The sources it used, the model that wrote it and a done signal follow, and the exchange is saved to the learner’s memory for next time.</p>
+<pre class="code" translate="no">data: {"type": "chunk", "content": "## Explanation\nSelf"}
+data: {"type": "chunk", "content": "-attention lets each"}
 <span class="c">…</span>
 data: {"type": "sources", "sources": [{"source": "…pdf", "page": 42}]}
-data: {"type": "metadata", "metadata": {"model": "llama-3.3-70b-versatile"}}
+data: {"type": "metadata", "metadata": {"provider": "groq",
+       "model": "llama-3.3-70b-versatile", "fallback_used": false}}
 data: {"type": "done"}</pre>
-          <p class="source">Event format from the <a href="https://github.com/simran-kalkeri/synapse-ai-tutor#api-documentation">README’s API section</a>; text shortened</p>
+          <p class="source">Source: <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/streaming.py"><code translate="no">backend/api/v1/streaming.py</code></a>, <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/blob/main/backend/api/v1/agent.py"><code translate="no">backend/api/v1/agent.py</code></a>; text shortened</p>
         </div>
       </div>
     </div>
@@ -252,7 +257,7 @@ data: {"type": "done"}</pre>
       <div class="tier">
         <h3>In the browser</h3>
         <p>React 19, TypeScript and Vite</p>
-        <ul><li>TanStack Query, Zustand</li><li>D3 topic map, Recharts</li><li>Fabric.js whiteboard</li><li>Framer Motion</li></ul>
+        <ul><li>TanStack Query, Zustand</li><li>D3 topic map, Recharts</li><li>Canvas whiteboard</li><li>Framer Motion</li></ul>
       </div>
       <div class="link" aria-hidden="true"><span>REST + SSE</span></div>
       <div class="tier">
@@ -284,6 +289,7 @@ data: {"type": "done"}</pre>
       <div><dt>Concept explorer</dt><dd>Cards for the key ideas in each topic, filtered by level.</dd></div>
       <div><dt>Mentor</dt><dd>A daily brief, goals and streaks.</dd></div>
       <div><dt>Answer checks</dt><dd>A light score for how grounded an answer is in its passages, plus thumbs up and down.</dd></div>
+      <div><dt>Whiteboard</dt><dd>Draw and write, then use Ask AI to have the tutor check the text on the board.</dd></div>
     </dl>
   </div>
 </section>
@@ -293,11 +299,11 @@ data: {"type": "done"}</pre>
     <h2>Limits</h2>
     <ul class="limits">
       <li><strong>No hosted version.</strong> Running it needs a Groq API key and the textbook PDFs, and the first start spends a while building the search index.</li>
-      <li><strong>The answer streams after it’s written.</strong> The whole response is generated first and then sent in six-word pieces, so the first words take as long as the last.</li>
       <li><strong>PostgreSQL support is partial.</strong> The optional PostgreSQL overlay has models and migrations, but its progress repository is still empty, so assessment results and mastery always live in the JSON files. The Celery worker for background jobs isn’t written yet.</li>
-      <li><strong>Tests cover the core paths only.</strong> They check logging in, saving an assessment, handing GraphRAG passages to the model, and the Visual Engine’s frames. The React app and most other routes have no tests.</li>
-      <li><strong>Two of everything in places.</strong> There are two LLM clients and two retrieval pipelines, one from the original Streamlit version and one from the newer AI core. The agent mode uses plain search, not GraphRAG.</li>
-      <li><strong>A few controls aren’t wired up.</strong> The tutor’s model-provider toggle and the whiteboard’s “Ask AI” button don’t do anything yet.</li>
+      <li><strong>The React app has no tests.</strong> The backend’s tests cover streaming, the tutor routes, assessments, search, notes, roadmaps, the dashboard and the Visual Engine, but not the voice, mentor, revision or study-session routes.</li>
+      <li><strong>Two of everything in places.</strong> There are two LLM clients and two retrieval pipelines, one from the original Streamlit version and one from the newer AI core.</li>
+      <li><strong>Questions aren’t routed by difficulty.</strong> A router meant to send simple questions to a smaller model has a bug, so every question goes to the default model.</li>
+      <li><strong>Ask AI reads text, not drawings.</strong> The whiteboard sends the tutor what’s written on the board and a count of the shapes, so diagrams need labels to be checked.</li>
       <li><strong>The Visual Engine is illustrative.</strong> It covers six topics; CNNs, GANs and diffusion models have none yet. Attention and network weights are random, so the frames show how data flows, not what a trained model learned.</li>
     </ul>
   </div>
@@ -328,7 +334,7 @@ cd frontend &amp;&amp; npm install &amp;&amp; npm run dev  <span class="c"># htt
   </div>
 </footer>
 
-<script src="assets/data.js?v=4"></script>
-<script src="assets/app.js?v=4"></script>
+<script src="assets/data.js?v=5"></script>
+<script src="assets/app.js?v=5"></script>
 </body>
 </html>
