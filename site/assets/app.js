@@ -17,6 +17,23 @@
 
   document.querySelectorAll('[data-k]').forEach((n) => { n.textContent = S.graph[n.dataset.k]; });
 
+  // ── Light and dark ─────────────────────────────────────────────────────────
+
+  const themeBtn = $('theme');
+  function syncTheme() {
+    const light = document.documentElement.dataset.theme === 'light';
+    themeBtn.setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
+    document.querySelector('meta[name="theme-color"]').content = light ? '#eef1f8' : '#070b1c';
+  }
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('synapse-theme', next); } catch (e) { /* private mode */ }
+    syncTheme();
+    emit('synapse:theme', next);
+  });
+  syncTheme();
+
   // ── The check ──────────────────────────────────────────────────────────────
 
   const TIERS = [
@@ -44,31 +61,16 @@
     return { pts, level, mastery, prereqs, gaps };
   }
 
-  const topicsBox = $('topics');
+  const topicSelect = $('topic');
   TOPICS.forEach((t) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.setAttribute('role', 'radio');
-    b.dataset.topic = t;
-    b.textContent = t;
-    b.addEventListener('click', () => setTopic(t));
-    b.addEventListener('keydown', (e) => {
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      const next = TOPICS[(TOPICS.indexOf(t) + step + TOPICS.length) % TOPICS.length];
-      setTopic(next);
-      topicsBox.querySelector(`[data-topic="${CSS.escape(next)}"]`).focus();
-    });
-    topicsBox.append(b);
+    const o = document.createElement('option');
+    o.value = o.textContent = t;
+    topicSelect.append(o);
   });
+  topicSelect.addEventListener('change', () => setTopic(topicSelect.value));
   function setTopic(t) {
     state.topic = t;
-    topicsBox.querySelectorAll('button').forEach((b) => {
-      const on = b.dataset.topic === t;
-      b.setAttribute('aria-checked', String(on));
-      b.tabIndex = on ? 0 : -1;
-    });
+    topicSelect.value = t;
     try {
       const url = new URL(location.href);
       url.searchParams.set('topic', t);
@@ -103,13 +105,8 @@
     $('pts').textContent = r.pts;
     $('level').innerHTML = `<b>${r.level}</b>, ${r.mastery}% mastery`;
     const known = r.prereqs.filter((p) => !r.gaps.includes(p));
-    let html;
-    if (!r.gaps.length) html = `Nothing to review. All five prerequisites of ${esc(state.topic)} look solid.`;
-    else {
-      html = `Review first: ${r.gaps.map((g) => `<em>${esc(g)}</em>`).join(', ')}.`;
-      if (known.length) html += ` Already solid: ${known.map((k) => `<strong>${esc(k)}</strong>`).join(', ')}.`;
-    }
-    $('review').innerHTML = html;
+    $('gaps').textContent = r.gaps.length ? r.gaps.join(', ') : 'Nothing. Ready for ' + state.topic + '.';
+    $('known').textContent = known.length ? known.join(', ') : 'None yet';
   }
 
   // ── Ask: the map widens the search (expand_query) and the router picks a model
@@ -334,7 +331,7 @@
 
   // One orchestrated opening: the words settle as the sky brightens
   if (window.gsap && !reduced.matches) {
-    window.gsap.from('.hero .copy > *', { y: 22, autoAlpha: 0, duration: 0.9, ease: 'power3.out', stagger: 0.12, delay: 0.35 });
+    window.gsap.from('.col.hero > *', { y: 22, autoAlpha: 0, duration: 0.9, ease: 'power3.out', stagger: 0.12, delay: 0.35 });
   }
 
   setTopic(state.topic);

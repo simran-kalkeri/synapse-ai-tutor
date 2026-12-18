@@ -50,15 +50,19 @@ if (renderer) {
   }
 
   // ── Colours ──────────────────────────────────────────────────────────────
-  const COL = {
-    star: new THREE.Color('#f1f4ff'),
-    normal: new THREE.Color('#8f9cc4'),
-    faint: new THREE.Color('#5b6690'),
-    topic: new THREE.Color('#c9d3f5'),
-    ember: new THREE.Color('#ff9a62'),
-    mint: new THREE.Color('#7fe0c4'),
-    line: new THREE.Color('#8fa8ff'),
+  const THEMES = {
+    dark: { bg: '#070b1c', star: '#f1f4ff', normal: '#8f9cc4', faint: '#5b6690', topic: '#c9d3f5', ember: '#ff9a62', mint: '#7fe0c4', line: '#8fa8ff' },
+    light: { bg: '#eef1f8', star: '#0d1530', normal: '#56618a', faint: '#9ba4c1', topic: '#1f2a4d', ember: '#d4561c', mint: '#0f9169', line: '#3150c8' },
   };
+  let COL = {};
+  function readTheme() {
+    const name = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    COL = { light: name === 'light' };
+    for (const [k, v] of Object.entries(THEMES[name])) COL[k] = new THREE.Color(v);
+  }
+  readTheme();
+  // Fade a colour toward "nothing": black at night (glow adds up), the paper by day
+  const mix = (c, k, out = new THREE.Color()) => (COL.light ? out.copy(COL.bg).lerp(c, k) : out.copy(c).multiplyScalar(k));
 
   // ── Stars (concepts) ─────────────────────────────────────────────────────
   const starGeo = new THREE.BufferGeometry();
@@ -69,7 +73,7 @@ if (renderer) {
   starGeo.setAttribute('color', colAttr);
   starGeo.setAttribute('size', sizeAttr);
   const starMat = new THREE.ShaderMaterial({
-    uniforms: { uScale: { value: 1 } },
+    uniforms: { uScale: { value: 1 }, uLight: { value: 0 } },
     vertexShader: `
       attribute float size; attribute vec3 color; varying vec3 vColor;
       uniform float uScale;
@@ -81,12 +85,14 @@ if (renderer) {
       }`,
     fragmentShader: `
       varying vec3 vColor;
+      uniform float uLight;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
         if (d > 1.0) discard;
         float core = smoothstep(0.34, 0.12, d);
         float halo = pow(1.0 - d, 3.0) * 0.45;
-        gl_FragColor = vec4(vColor * (core + halo), core + halo);
+        if (uLight > 0.5) gl_FragColor = vec4(vColor, clamp(core + halo * 0.5, 0.0, 1.0));
+        else gl_FragColor = vec4(vColor * (core + halo), core + halo);
       }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
@@ -122,22 +128,33 @@ if (renderer) {
   pulseGeo.setDrawRange(0, 0);
   scene.add(new THREE.Points(pulseGeo, starMat));
   let pulses = [];  // {a, b, colour, offset}
+  const pulseTmp = new THREE.Color();
 
   // ── Faint background stars, for depth ────────────────────────────────────
+  let recolorBg = () => {};
   {
-    const n = 520, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
+    const n = 520, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), bgK = new Float32Array(n);
     let s = 1234567;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < n; i++) {
       const r = 6 + rnd() * 10, th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1);
       pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th), r * Math.cos(ph)], i * 3);
-      const c = 0.22 + rnd() * 0.3;
-      col.set([c * 0.8, c * 0.85, c], i * 3);
+      bgK[i] = 0.22 + rnd() * 0.3;
       size[i] = 7 + rnd() * 9;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const bgColAttr = new THREE.BufferAttribute(col, 3);
+    g.setAttribute('color', bgColAttr);
+    const tmp = new THREE.Color();
+    recolorBg = () => {
+      for (let i = 0; i < n; i++) {
+        if (COL.light) mix(COL.normal, bgK[i] * 0.7, tmp);
+        else tmp.setRGB(bgK[i] * 0.8, bgK[i] * 0.85, bgK[i]);
+        bgColAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
+      }
+      bgColAttr.needsUpdate = true;
+    };
     g.setAttribute('size', new THREE.BufferAttribute(size, 1));
     scene.add(new THREE.Points(g, starMat));
   }
@@ -195,7 +212,7 @@ if (renderer) {
         focus: COL.star, gap: COL.ember, known: COL.mint, key: COL.line, match: COL.star, expand: COL.line,
         topic: COL.topic, normal: quiet ? COL.faint : COL.normal,
       }[r];
-      tgt.col[i].copy(c).multiplyScalar(1 - dim * 0.65);
+      mix(c, 1 - dim * 0.65, tgt.col[i]);
       tgt.size[i] = { focus: 78, gap: 60, known: 52, key: 34, match: 74, expand: 46, topic: 40, normal: quiet ? 15 : 20 }[r];
     });
     edges.forEach(([a, b], e) => {
@@ -204,7 +221,7 @@ if (renderer) {
         if (roles[b] === 'focus' && (roles[a] === 'gap' || roles[a] === 'known')) { c = roles[a] === 'gap' ? COL.ember : COL.mint; k = 0.9; }
         else if (roles[a] === 'focus' && roles[b] === 'key') { c = COL.line; k = 0.55; }
       } else if (sc === 'ask' && (roles[a] === 'match' || roles[b] === 'match')) { c = COL.line; k = 0.5; }
-      linkTgt[e].copy(c).multiplyScalar(k * (1 - dim * 0.7));
+      mix(c, Math.min(1, (COL.light ? k * 1.5 : k) * (1 - dim * 0.7)), linkTgt[e]);
     });
     labelNames = Object.keys(labelKind);
     buildLabels();
@@ -234,11 +251,11 @@ if (renderer) {
     visual: { dist: 5.2, pitch: 0.42 },
     built: { dist: 4.8, pitch: 0.2 },
   };
+  // The text column is always on the left, so the map sits to its right
   function shiftFor(sc) {
     const wide = innerWidth >= 1000;
-    if (sc === 'hero' || sc === 'built') return wide ? { x: 0.18, y: 0 } : { x: 0, y: 0.18 };
-    if (sc === 'check' || sc === 'ask') return wide ? { x: 0.2, y: 0 } : { x: 0, y: 0.24 };
-    return { x: 0, y: 0 };
+    if (sc === 'visual') return wide ? { x: 0.12, y: 0 } : { x: 0, y: 0 };
+    return wide ? { x: 0.2, y: 0 } : { x: 0, y: 0.22 };
   }
 
   let morph = null;
@@ -389,8 +406,8 @@ if (renderer) {
       const { a, b, colour, offset } = pulses[p];
       const f = (t * 0.32 + offset) % 1;
       pulsePos.setXYZ(p, P[a].x + (P[b].x - P[a].x) * f, P[a].y + (P[b].y - P[a].y) * f, P[a].z + (P[b].z - P[a].z) * f);
-      const fade = Math.sin(Math.PI * f);
-      pulseCol.setXYZ(p, colour.r * fade, colour.g * fade, colour.b * fade);
+      mix(colour, Math.sin(Math.PI * f), pulseTmp);
+      pulseCol.setXYZ(p, pulseTmp.r, pulseTmp.g, pulseTmp.b);
       pulseSize.setX(p, 34);
     }
     pulsePos.needsUpdate = pulseCol.needsUpdate = pulseSize.needsUpdate = true;
@@ -413,7 +430,17 @@ if (renderer) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   reduced.addEventListener('change', wake);
 
+  function applyTheme() {
+    const blend = COL.light ? THREE.NormalBlending : THREE.AdditiveBlending;
+    [starMat, linkMat, qMat].forEach((m) => { m.blending = blend; m.needsUpdate = true; });
+    starMat.uniforms.uLight.value = COL.light ? 1 : 0;
+    qMat.color.copy(COL.line);
+    qMat.opacity = COL.light ? 0.7 : 0.55;
+    recolorBg();
+  }
+
   // ── From the page ────────────────────────────────────────────────────────
+  addEventListener('synapse:theme', () => { readTheme(); applyTheme(); plan(); wake(); });
   addEventListener('synapse:scene', (e) => { if (view.scene !== e.detail) { view.scene = e.detail; go(true); } });
   addEventListener('synapse:state', (e) => {
     const topicChanged = e.detail.topic !== view.check.topic;
@@ -429,12 +456,13 @@ if (renderer) {
   if (window.synapseState) view.check = window.synapseState;
   if (window.synapseAsk) view.ask = window.synapseAsk;
   view.scene = window.synapseScene || 'hero';
+  applyTheme();
   resize();
   go(false);
   // intro: the sky brightens in
   if (gsap && !reduced.matches) {
     cur.size.fill(0);
-    cur.col.forEach((c) => c.setRGB(0, 0, 0));
+    cur.col.forEach((c) => mix(COL.normal, 0, c));
     cam.dist += 1.2;
     gsap.to(cam, { dist: cam.dist - 1.2, duration: 2.2, ease: 'power3.out', onUpdate: wake });
   }
