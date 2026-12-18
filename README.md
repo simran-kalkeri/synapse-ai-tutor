@@ -55,7 +55,8 @@ Built as a team project for **Gen AI Hackathon 2026 (Team A2)**.
 
 ### AI / retrieval core
 - **GraphRAG:** knowledge-graph (NetworkX) query expansion before FAISS vector search, then reranking.
-- **Hybrid retrieval building blocks:** BM25 + dense retrieval, a cross-encoder reranker, context compression and citation generation (`synapse_ai_tutor/ai/rag/`).
+- **One retrieval pipeline:** every route (tutor, agent, chat, search) retrieves through `RAGPipeline` (`synapse_ai_tutor/backend/rag.py`), GraphRAG first with plain vector search as the fallback. Chat replies list the passages they drew on (`synapse_ai_tutor/ai/rag/citation_generator.py`).
+- **One LLM client:** every model call goes through `synapse_ai_tutor/backend/llm_client.py`; `ai.llm` re-exports it.
 - **Embeddings:** `BAAI/bge-large-en-v1.5` (sentence-transformers). Chunks are 800 characters with 150 overlap, top-k 5, and are cached so the FAISS index is only built once.
 - **Multi-provider LLM routing:** Groq (`llama-3.3-70b-versatile`) is the primary provider, with NVIDIA NIM (`nvidia/nemotron-3-ultra-550b-a55b`, OpenAI-compatible) and Ollama (local) as alternatives. Learners pick one in the tutor (`GET /api/v1/tutor/providers` lists those configured); if it fails before answering, the next one takes over, and each answer says which model wrote it. A router (`synapse_ai_tutor/ai/llm/router.py`) picks the model for each question: short factual questions go to Llama 3.1 8B, code, maths and conceptual ones to Llama 3.3 70B, and research-style ones to NVIDIA NIM when no provider is chosen and NIM is configured. If the routed model fails, the default one answers.
 - **Response quality checks:** `/api/v1/eval/measure` gives a lightweight RAGAS-style groundedness / faithfulness / retrieval-precision score. `/api/v1/eval/stats` reports satisfaction ratings.
@@ -83,7 +84,7 @@ More diagrams: [high-level](synapse_ai_tutor/synapse_architecture_highlevel.png)
 |---|---|
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, Zustand, TanStack React Query, React Router v7, Axios + SSE client, Framer Motion, D3, Recharts, Fabric.js, react-markdown, Lucide icons |
 | **Backend** | FastAPI, Uvicorn, Pydantic v2 / pydantic-settings, python-jose (JWT), bcrypt, structlog, Authlib (Google OAuth) |
-| **ML / AI** | Groq SDK, OpenAI SDK (NVIDIA NIM), Ollama; sentence-transformers (`BAAI/bge-large-en-v1.5`), FAISS, rank-bm25, NetworkX, PyMuPDF; Faster-Whisper, gTTS, ElevenLabs (optional); matplotlib + Pillow (Visual Engine) |
+| **ML / AI** | Groq SDK, OpenAI SDK (NVIDIA NIM), Ollama; sentence-transformers (`BAAI/bge-large-en-v1.5`), FAISS, NetworkX, PyMuPDF; Faster-Whisper, gTTS, ElevenLabs (optional); matplotlib + Pillow (Visual Engine) |
 | **Database** | JSON file storage (default); optional PostgreSQL 16 + Redis 7 with SQLAlchemy (async) and Alembic |
 | **Tools & DevOps** | Docker, Docker Compose (with an optional `production` profile adding Nginx), PowerShell dev launcher, oxlint |
 
@@ -112,7 +113,7 @@ synapse-ai-tutor/
 ├── synapse_ai_tutor/          # AI core (also the original Streamlit MVP, see LEGACY.md)
 │   ├── backend/               # RAG, GraphRAG, knowledge graph, assessment, LLM client,
 │   │                          #   student memory, notes, roadmap, STT/TTS
-│   ├── ai/                    # LLM client/router/prompts, hybrid RAG, reranker, evaluator
+│   ├── ai/                    # model router, citation generator, answer evaluator
 │   ├── config/settings.py     # Central settings (pydantic-settings)
 │   ├── storage/               # JSON store, SQLAlchemy models, Alembic migrations, PG repos
 │   ├── services/              # Auth + memory services
@@ -346,7 +347,8 @@ GET /health
 Backend tests live in `tests/`. They need no database, API key or search index; the model and the search index are replaced with scripted stand-ins. They cover:
 
 - token streaming (each piece reaches the client before the model finishes), provider choice and fallback, and model routing by question type
-- the tutor and agent routes: GraphRAG passages, the learner's level and gaps, explain modes, sources, saved conversation
+- the tutor, agent and chat routes: GraphRAG passages, the learner's level and gaps, explain modes, sources and citations, saved conversation
+- that there is one LLM client and one retrieval pipeline, and the NVIDIA NIM call
 - the whiteboard's Ask AI endpoint and the provider list
 - assessment saving, RAG search, notes, roadmaps and the dashboard's recent activity
 - the Visual Engine's frames
@@ -354,6 +356,13 @@ Backend tests live in `tests/`. They need no database, API key or search index; 
 ```bash
 pip install pytest fastapi httpx python-multipart pydantic-settings "python-jose[cryptography]" requests structlog numpy matplotlib pillow networkx
 pytest tests
+```
+
+Frontend tests use Vitest and Testing Library. They cover the streaming client, the tutor page (model picker, the request it sends, streamed answers and the "Answered by" line), the whiteboard's Ask AI panel (including the order notes are read in) and the assessment flow:
+
+```bash
+cd frontend
+npm test
 ```
 
 Login tests live in `backend/tests/` (success and failure via FastAPI's `TestClient`):
@@ -403,7 +412,7 @@ Pass `JWT_SECRET_KEY`, `GROQ_API_KEY` and the other variables through your shell
 
 1. Fork the repository and create a branch: `git checkout -b feature/your-feature`.
 2. Keep AI logic in `synapse_ai_tutor/` and HTTP concerns in `backend/api/v1/`. Add Pydantic schemas for new endpoints.
-3. Run `npm run lint` / `npm run build` for frontend changes and `pytest tests` for backend changes.
+3. Run `npm run lint`, `npm test` and `npm run build` for frontend changes and `pytest tests` for backend changes.
 4. Never commit `.env` files, API keys or generated data (`faiss_index.bin`, `chunks.pkl`, `data/books/`).
 5. Commit with a clear message, push, and open a Pull Request that describes the change and how you tested it.
 
@@ -413,9 +422,8 @@ Based on the open items in `improvements.txt`, `docker-compose.pg.yml` and `LEGA
 
 - [ ] **PostgreSQL wiring:** activate the SQLAlchemy repositories for users and progress (`PGProgressRepository` is still an empty shell) and merge the duplicate Alembic revisions.
 - [ ] **Background worker:** implement `workers/celery_app.py` for TTS, notes and embedding jobs.
-- [ ] **Consolidate duplicates:** keep one LLM client and one RAG implementation (`synapse_ai_tutor/backend/` vs `synapse_ai_tutor/ai/`).
 - [ ] **Frontend polish:** add token refresh on hydrate and type the API responses.
-- [ ] **Broader test coverage:** tests for the React app, and for the voice, mentor, revision and study-session routes.
+- [ ] **Broader test coverage:** the voice, mentor, revision and study-session routes, and the React pages beyond the tutor, whiteboard and assessment.
 - [ ] **More visuals:** CNN, GAN and diffusion-model visualizers.
 - [ ] **Multi-language** voice narration and LLM responses.
 - [ ] Retire the legacy Streamlit UI once all its features are available in React.
