@@ -15,6 +15,13 @@ from config.logging_config import get_logger
 logger = get_logger(__name__)
 
 
+def _field(chunk, name: str, default=""):
+    """Read a field from a passage dict (what RAGPipeline returns) or an object."""
+    if isinstance(chunk, dict):
+        return chunk.get(name, default)
+    return getattr(chunk, name, default)
+
+
 @dataclass
 class Citation:
     """A source citation."""
@@ -41,7 +48,7 @@ def generate_citations(
 
     Args:
         response_text: LLM-generated response text.
-        source_chunks: List of RetrievalCandidate objects used for generation.
+        source_chunks: Passages used for generation (dicts from RAGPipeline, or objects).
         min_match_words: Minimum keyword overlap to assign a citation.
 
     Returns:
@@ -56,16 +63,16 @@ def generate_citations(
     # Build unique source list
     seen_sources = set()
     for i, chunk in enumerate(source_chunks):
-        source_key = f"{chunk.source}|p{chunk.page}"
+        source_key = f"{_field(chunk, 'source')}|p{_field(chunk, 'page', 0)}"
         if source_key in seen_sources:
             continue
         seen_sources.add(source_key)
 
         citation = Citation(
-            source=chunk.source,
-            page=chunk.page,
-            section=getattr(chunk, "section", ""),
-            text_snippet=chunk.text[:150] if hasattr(chunk, "text") else "",
+            source=_field(chunk, "source"),
+            page=_field(chunk, "page", 0),
+            section=_field(chunk, "section", ""),
+            text_snippet=(_field(chunk, "text") or "")[:150],
             citation_key=f"[{len(citations) + 1}]",
         )
         citations.append(citation)
@@ -89,7 +96,7 @@ def format_source_block(chunks: list) -> str:
     Format source chunks into a reference block for display.
 
     Args:
-        chunks: List of retrieval candidates.
+        chunks: Passages (dicts or objects with source and page).
 
     Returns:
         Formatted markdown string.
@@ -100,13 +107,13 @@ def format_source_block(chunks: list) -> str:
     lines = ["📚 **Reference Sources:**"]
     seen = set()
     for chunk in chunks:
-        key = f"{chunk.source}|{chunk.page}"
+        key = f"{_field(chunk, 'source')}|{_field(chunk, 'page', 0)}"
         if key in seen:
             continue
         seen.add(key)
-        source = getattr(chunk, "source", "Unknown")
-        page = getattr(chunk, "page", 0)
-        score = getattr(chunk, "rerank_score", 0) or getattr(chunk, "rrf_score", 0)
+        source = _field(chunk, "source", "Unknown")
+        page = _field(chunk, "page", 0)
+        score = _field(chunk, "relevance_score", 0)
         lines.append(
             f"- **{source}** (p.{page})"
             + (f" — relevance: {score:.2f}" if score else "")

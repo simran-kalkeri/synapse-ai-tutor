@@ -50,28 +50,6 @@ async def get_chat_history(topic: str, limit: int = 50, offset: int = 0, usernam
 
 
 
-def _get_hybrid_chunks(query: str, topic: str, rag_pipeline=None) -> list:
-    """Try hybrid retrieval (BM25+FAISS+RRF+Reranker). Falls back to singleton RAG search."""
-    try:
-        import sys
-        import os
-        _synapse_root = str(pathlib.Path(__file__).parent.parent.parent.parent / "synapse_ai_tutor")
-        if _synapse_root not in sys.path:
-            sys.path.insert(0, _synapse_root)
-        from ai.rag.hybrid_retriever import HybridRetriever  # type: ignore
-        from ai.rag.reranker import rerank_results  # type: ignore
-        # Use the injected singleton — no new RAGPipeline() creation
-        pipe = rag_pipeline
-        if pipe is None or not getattr(pipe, 'is_ready', False):
-            return []
-        retriever = HybridRetriever(pipe)
-        results = retriever.retrieve(query, k=8)
-        reranked = rerank_results(query, results, top_k=4)
-        return reranked
-    except Exception:
-        return []
-
-
 @chat_router.post("/message")
 async def chat_message(
     body: ChatMessageRequest,
@@ -79,96 +57,86 @@ async def chat_message(
     username: str = Depends(get_username),
     rag_pipeline=Depends(get_rag_pipeline),
 ):
-    """Stream a chat response as SSE with hybrid retrieval and citations."""
+    """Stream a chat reply as SSE, grounded in GraphRAG passages, with citations."""
     if len(body.message) > 8000:
         return JSONResponse(
             status_code=400,
             content={"detail": "Message too long (max 8000 characters)."}
         )
 
+    from api.v1.streaming import iterate_in_thread, retrieve_passages, sse
+
     async def _generate():
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
 
-        def _run():
+        def _prepare():
+            history = []
             try:
-                from backend.student_memory import get_recent_messages, add_message  # type: ignore
+                from backend.student_memory import get_recent_messages  # type: ignore
                 history = get_recent_messages(username, body.topic) or []
+            except Exception:
+                pass
+            return history, retrieve_passages(rag_pipeline, body.message, body.topic, k=4)
 
-                # 1. Try hybrid retrieval using the singleton pipeline
-                chunks = _get_hybrid_chunks(body.message, body.topic, rag_pipeline)
+        history, chunks = await loop.run_in_executor(None, _prepare)
 
-                # 2. Fall back to legacy search if hybrid failed
-                if not chunks and rag_pipeline and rag_pipeline.is_ready:
-                    try:
-                        chunks = rag_pipeline.search(body.message, k=3)
-                    except Exception:
-                        pass
+        ctx_block = "\n".join(
+            f"{'Student' if m.get('role') == 'user' else 'Tutor'}: {m.get('content', '')[:300]}"
+            for m in history[-6:]
+        )
+        context = "\n".join(c.get("text", "")[:300] for c in chunks[:3])
+        system = f"You are Synapse, an expert AI tutor for {body.topic}.\n"
+        if ctx_block:
+            system += f"Recent conversation:\n{ctx_block}\n"
+        if context:
+            system += f"Reference material:\n{context}\n"
 
-                from backend.llm_client import generate_response  # type: ignore
-                ctx_lines = []
-                for m in history[-6:]:
-                    role = "Student" if m.get("role") == "user" else "Tutor"
-                    ctx_lines.append(f"{role}: {m.get('content', '')[:300]}")
-                ctx_block = "\n".join(ctx_lines)
+        from backend.llm_client import LLMUnavailable, stream_response  # type: ignore
 
-                # Build context text from chunks (handle both dict and object chunks)
-                context_parts = []
-                for c in chunks[:3]:
-                    if isinstance(c, dict):
-                        context_parts.append(c.get("text", "")[:300])
-                    else:
-                        context_parts.append(getattr(c, "text", "")[:300])
-                context = "\n".join(context_parts)
+        used: dict = {}
+        full: list[str] = []
+        try:
+            async for piece in iterate_in_thread(
+                lambda: stream_response(body.message, system_prompt=system, max_tokens=1500, used=used)
+            ):
+                full.append(piece)
+                yield sse({"type": "chunk", "content": piece})
+        except LLMUnavailable:
+            note = "No AI model is reachable right now. Check that GROQ_API_KEY is set in backend/.env."
+            full.append(note)
+            yield sse({"type": "chunk", "content": note})
+        except Exception as exc:
+            note = f"\n\n*The answer stopped early: {exc}*"
+            full.append(note)
+            yield sse({"type": "chunk", "content": note})
 
-                system = f"You are Synapse, an expert AI tutor for {body.topic}.\n"
-                if ctx_block:
-                    system += f"Recent conversation:\n{ctx_block}\n"
-                if context:
-                    system += f"Reference material:\n{context}\n"
-
-                response = generate_response(body.message, system_prompt=system, max_tokens=1500)
-
-                # 3. Generate citations from source chunks
-                response_with_citations = response
-                sources_list = []
-                try:
-                    from ai.rag.citation_generator import generate_citations, format_source_block  # type: ignore
-                    if chunks:
-                        response_with_citations, citations = generate_citations(response, chunks)
-                        for cit in citations:
-                            sources_list.append({
-                                "source": cit.source,
-                                "page": cit.page,
-                                "section": cit.section,
-                                "citation_key": cit.citation_key,
-                            })
-                except Exception:
-                    # If citation generation fails, continue without citations
-                    pass
-
-                add_message(username, body.topic, "user", body.message)
-                add_message(username, body.topic, "assistant", response_with_citations[:8000])
-                return response_with_citations, sources_list
-            except Exception as e:
-                return f"Error: {e}", []
-
-        text, sources = await loop.run_in_executor(None, _run)
-        words = text.split(" ")
-        for i in range(0, len(words), 5):
-            chunk = " ".join(words[i:i+5]) + " "
-            yield f"data: {json.dumps({'type': 'chunk', 'content': chunk})}\n\n"
-            await asyncio.sleep(0.015)
-
-        # Send sources as final SSE event
+        text = "".join(full)
+        sources = []
+        try:
+            from ai.rag.citation_generator import generate_citations  # type: ignore
+            _annotated, citations = generate_citations(text, chunks)
+            sources = [{"source": c.source, "page": c.page, "section": c.section,
+                        "citation_key": c.citation_key} for c in citations]
+        except Exception:
+            pass
         if sources:
-            yield f"data: {json.dumps({'type': 'sources', 'sources': sources})}\n\n"
+            yield sse({"type": "sources", "sources": sources})
+        yield sse({"type": "metadata", "metadata": {"provider": used.get("provider"),
+                                                    "model": used.get("model")}})
+        yield sse({"type": "done"})
 
-        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+        def _remember():
+            try:
+                from backend.student_memory import add_message  # type: ignore
+                add_message(username, body.topic, "user", body.message)
+                add_message(username, body.topic, "assistant", text[:8000])
+            except Exception:
+                pass
+
+        await loop.run_in_executor(None, _remember)
 
     return StreamingResponse(_generate(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-
-
 
 
 @chat_router.delete("/history/{topic}")

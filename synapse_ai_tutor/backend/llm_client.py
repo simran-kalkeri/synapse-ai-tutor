@@ -1,8 +1,9 @@
 """
-LLM Client for Synapse AI Tutor.
-Primary: Ollama (remote server at http://10.1.17.65:11434)
-Fallback: Groq API (cloud, fast inference)
-Enhanced with full adaptive prompting and graceful fallback mode.
+LLM client for Synapse AI Tutor: the one place that talks to model providers.
+
+Providers: Groq (default), NVIDIA NIM and a local Ollama server. A router
+(ai/llm/router.py) picks the model for each kind of question; see _route.
+Blocking calls go through generate_response, streaming through stream_response.
 """
 
 import os
@@ -142,49 +143,57 @@ def _call_ollama(prompt: str, system_prompt: str, temperature: float, max_tokens
 
 
 def _call_nvidia(prompt: str, system_prompt: str, temperature: float, max_tokens: int) -> str:
-    """
-    Call NVIDIA NIM API.
-    Delegates to ai.llm.client._call_nvidia (openai SDK, settings-aware) when available.
-    Falls back to raw requests implementation for environments without openai package.
-    """
-    # Prefer the canonical implementation from ai.llm.client
-    try:
-        from ai.llm.client import _call_nvidia as _nim  # type: ignore
-        return _nim(prompt, system_prompt, temperature, max_tokens)
-    except ImportError:
-        pass  # openai package or config module missing — use raw requests fallback
-
-    import os
-    nvidia_key = os.getenv("NVIDIA_API_KEY", "")
-    if not nvidia_key:
-        raise ConnectionError("NVIDIA_API_KEY not configured")
-    nvidia_model = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
-    nvidia_base  = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
-
-    headers = {
-        "Authorization": f"Bearer {nvidia_key}",
-        "Content-Type": "application/json",
-    }
-    messages = []
-    if system_prompt:
-        messages.append({"role": "system", "content": system_prompt})
-    messages.append({"role": "user", "content": prompt})
-
-    payload = {
-        "model": nvidia_model,
-        "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-    }
+    """Call NVIDIA NIM's OpenAI-compatible chat endpoint. Returns text or raises."""
+    key, model, base = _nvidia_config()
+    if not key:
+        raise ConnectionError("NVIDIA_API_KEY is not set")
     resp = requests.post(
-        f"{nvidia_base}/chat/completions",
-        json=payload,
-        headers=headers,
+        f"{base}/chat/completions",
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        json={"model": model, "messages": _messages(prompt, system_prompt),
+              "temperature": temperature, "max_tokens": max_tokens},
         timeout=GENERATE_TIMEOUT,
     )
     if resp.status_code != 200:
         raise ConnectionError(f"NVIDIA NIM returned {resp.status_code}: {resp.text[:200]}")
-    return resp.json()["choices"][0]["message"]["content"].strip()
+    return (resp.json()["choices"][0]["message"]["content"] or "").strip()
+
+
+def get_llm_status() -> dict:
+    """Which providers are configured and reachable, for health checks."""
+    key, nvidia_model, nvidia_base = _nvidia_config()
+    status = {
+        "groq_configured": bool(_get_groq_key()),
+        "groq_model": GROQ_MODEL,
+        "nvidia_configured": bool(key),
+        "nvidia_model": nvidia_model if key else None,
+        "ollama_enabled": OLLAMA_ENABLED,
+        "ollama_model": DEFAULT_MODEL if OLLAMA_ENABLED else None,
+        "ollama_reachable": False,
+        "groq_reachable": False,
+        "nvidia_reachable": False,
+    }
+    if OLLAMA_ENABLED:
+        try:
+            r = requests.get(f"{get_ollama_base_url()}/api/tags", timeout=CONNECT_TIMEOUT)
+            status["ollama_reachable"] = r.status_code == 200
+        except Exception:
+            pass
+    if status["groq_configured"]:
+        try:
+            from groq import Groq
+            Groq(api_key=_get_groq_key()).models.list()
+            status["groq_reachable"] = True
+        except Exception:
+            pass
+    if key:
+        try:
+            r = requests.get(f"{nvidia_base}/models", headers={"Authorization": f"Bearer {key}"},
+                             timeout=CONNECT_TIMEOUT)
+            status["nvidia_reachable"] = r.status_code == 200
+        except Exception:
+            pass
+    return status
 
 
 def _route(prompt: str, model: str = None, provider: str = None) -> list:
