@@ -3,137 +3,134 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Synapse: an AI tutor that checks first</title>
-<meta name="description" content="Synapse is an AI tutor for ten machine-learning topics. Fifteen questions find what you're missing, then every answer is written for your level from real textbooks.">
-<meta name="theme-color" content="#f3bd45">
-<link rel="icon" href="assets/favicon.svg?v=23" type="image/svg+xml">
+<title>Synapse: the AI tutor that checks your basics first</title>
+<meta name="description" content="Synapse is an AI tutor for ten machine-learning topics. A 15-question quiz finds the basics you're missing, then it explains at your level from real textbooks. Pull a block out and see why that matters.">
+<meta name="theme-color" content="#ff6a1a">
+<link rel="icon" href="assets/favicon.svg?v=39" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,500..700;1,500..700&family=Schibsted+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=23">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Gabarito:wght@400..800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css?v=39">
 <script>
   (function () {
     var t = null;
     try { t = localStorage.getItem("synapse-theme"); } catch (e) {}
     if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = t === "dark" ? "dark" : "light";
   })();
 </script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<canvas id="sky" role="img" aria-label="A map of the 83 machine-learning concepts Synapse knows, with lines between related ones"></canvas>
-<div id="sky-labels" aria-hidden="true"></div>
-
-<header class="bar">
-  <div class="wrap">
-    <a class="brand" href="#top" translate="no">Synapse</a>
-    <nav aria-label="Sections">
-      <a href="#gaps">Find gaps</a>
-      <a href="#how">How it works</a>
-      <a href="#visuals">Visuals</a>
-      <a href="#features">Features</a>
-      <a href="#run">Run it</a>
-    </nav>
-    <div class="bar-end">
-      <button class="icon" id="theme" type="button" aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.5 13.4A8.5 8.5 0 1 1 10.6 3.5a6.6 6.6 0 0 0 9.9 9.9Z"/></svg></button>
-      <a class="icon" href="https://github.com/simran-kalkeri/synapse-ai-tutor" aria-label="Source code on GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg></a>
-    </div>
-  </div>
-</header>
-
 <main id="main">
 
 <section class="hero" id="top">
-  <div class="wrap">
+  <svg class="shapes" viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <path class="a" d="M620 900V560a310 310 0 0 1 620 0v340H1085V560a155 155 0 0 0-310 0v340z"/>
+    <circle class="b" cx="1290" cy="190" r="150"/>
+    <path class="c" d="M0 900V640h170v-130h170v130h170v260z"/>
+    <path class="b" d="M1240 900h200V500z"/>
+  </svg>
+  <canvas id="tower" role="img" aria-label="A tower of wooden toy blocks. Prompt Engineering sits on LLMs, which sit on Transformers, which sit on Neural Networks, which stand on Linear Algebra, Probability and Calculus."></canvas>
+
+  <header class="bar">
+    <a class="brand" href="#top" translate="no">Synapse</a>
+    <nav aria-label="Sections">
+      <a class="far" href="#gaps">Find gaps</a>
+      <a class="far" href="#ways">Six ways</a>
+      <a class="far" href="#draws">Drawings</a>
+      <a href="https://github.com/simran-kalkeri/synapse-ai-tutor">GitHub</a>
+      <button id="theme" type="button"><i></i></button>
+    </nav>
+  </header>
+
+  <div class="pitch">
+    <h1>Skip the basics, and it all falls down</h1>
+    <p>Synapse is an AI tutor for machine learning. It finds the blocks you’re missing before it teaches you anything new.</p>
+    <a class="btn" href="#gaps">Find my gaps</a>
+  </div>
+
+  <div class="told">
+    <p id="told" aria-live="polite">Pull a block out.</p>
+    <button class="btn small" id="restack" type="button" hidden>Stack it again</button>
+  </div>
+  <div class="sr" id="pulls" role="group" aria-label="Pull out a block"></div>
+</section>
+
+<section class="gaps" id="gaps">
+  <div class="top">
     <div>
-      <h1>An AI tutor that checks what you know first.</h1>
-      <p class="lede">Synapse teaches ten machine-learning topics. A short quiz finds what you’re missing, then it explains at your level, using real textbooks.</p>
-      <p class="act">
-        <a class="btn main" href="#gaps">Try the gap finder</a>
-        <a class="btn" href="https://github.com/simran-kalkeri/synapse-ai-tutor"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>Code</a>
-      </p>
+      <h2>Which blocks are loose?</h2>
+      <p>Pick a topic and slide a bead for every quiz question you got right. The blocks that hop across are the ones to review first.</p>
     </div>
-    <figure class="map">
-      <div id="map"></div>
-      <figcaption><b id="map-name">83 concepts, 120 links</b><span id="map-note">Point at one to see what it connects to</span></figcaption>
+    <p class="score"><b id="pts"></b><span>out of 30</span><strong id="level"></strong><em id="says" aria-live="polite"></em></p>
+  </div>
+  <div class="topics" id="topics" role="radiogroup" aria-label="Topic"></div>
+  <div class="play">
+    <figure>
+      <canvas id="abacus" aria-hidden="true"></canvas>
+      <figcaption class="sr" id="rows"></figcaption>
+    </figure>
+    <figure>
+      <canvas id="piles" role="img" aria-label="Two piles of blocks: solid, and to review first"></canvas>
+      <figcaption class="two"><b>Solid</b><b>Review first</b></figcaption>
     </figure>
   </div>
 </section>
 
-<section id="gaps">
-  <div class="wrap">
-    <h2>Find your gaps</h2>
-    <p class="intro">Pick a topic and mark which of the 15 questions you got right. Synapse works out your level and what to review.</p>
-    <div class="card check">
-      <div>
-        <h3>Topic</h3>
-        <div class="chips" id="topics" role="radiogroup" aria-label="Topic"></div>
-        <h3>Questions you got right</h3>
-        <div id="grid" role="group" aria-label="Questions you got right"></div>
-      </div>
-      <div class="result">
-        <p class="score"><b id="pts"></b><span>/ 30</span><strong id="level"></strong></p>
-        <h3 id="before"></h3>
-        <ul id="prereqs"></ul>
-        <p class="sr" id="says" aria-live="polite"></p>
-      </div>
+<section class="ways" id="ways">
+  <canvas id="sorter" role="img" aria-label="A wooden shape sorter with six holes, one for each way to explain"></canvas>
+  <div>
+    <h2>Same answer, six shapes</h2>
+    <p>Every answer starts with pages from real textbooks. Then Synapse shapes it to fit you.</p>
+    <div class="modes" id="modes" role="radiogroup" aria-label="Way to explain"></div>
+    <p class="how" id="how" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="draws" id="draws">
+  <div class="top">
+    <h2>It draws things out</h2>
+    <p>Some ideas are easier to watch than to read. Synapse draws these itself, one step at a time.</p>
+  </div>
+  <div class="topics" id="reel-tabs" role="tablist" aria-label="Animation"></div>
+  <figure class="easel">
+    <div class="paper"><img id="frame" alt="" width="872" height="312" decoding="async"></div>
+    <div class="track">
+      <button type="button" id="play" aria-pressed="false" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 3.500l11 6.500-11 6.500z"/><path class="i-pause" d="M4.500 3.500h4v13h-4zM11.500 3.500h4v13h-4z"/></svg></button>
+      <label class="sr" for="scrub">Step</label>
+      <input type="range" id="scrub" min="0" max="12" value="0" step="1">
+      <output id="step" for="scrub"></output>
+    </div>
+    <figcaption id="caption" aria-live="polite"></figcaption>
+  </figure>
+</section>
+
+<section class="more" id="more">
+  <h2>Also on board</h2>
+  <div class="rail" tabindex="0" role="group" aria-label="What else is in Synapse">
+    <div>
+      <canvas id="train" aria-hidden="true"></canvas>
+      <ul>
+        <li><h3>Voice</h3><p>Ask out loud and hear the answer.</p></li>
+        <li><h3>Whiteboard</h3><p>Write on it, and the AI checks your work.</p></li>
+        <li><h3>Notes and roadmaps</h3><p>Made for each topic, with steps to tick off.</p></li>
+        <li><h3>Spaced revision</h3><p>Old topics come back a little later each time.</p></li>
+        <li><h3>Your choice of model</h3><p>If one fails, the next takes over.</p></li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section id="how">
-  <div class="wrap">
-    <h2>How it works</h2>
-    <ol class="steps">
-      <li><h3>Quiz</h3><p>Five easy, five medium and five hard questions set your level.</p></li>
-      <li><h3>Gaps</h3><p>Your score shows which earlier ideas to review first.</p></li>
-      <li><h3>Search</h3><p>The concept map widens your question, then finds matching textbook passages.</p></li>
-      <li><h3>Answer</h3><p>A language model writes the explanation for your level, word by word.</p></li>
-    </ol>
+<section class="run" id="run">
+  <div>
+    <h2>Build it yourself</h2>
+    <p>You need Windows, Python, Node and a Groq API key. The <a href="https://github.com/simran-kalkeri/synapse-ai-tutor#readme">README</a> covers other systems and adding the textbooks.</p>
+    <p>Made with React, FastAPI, FAISS and NetworkX. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">91 tests</a> run on every code change.</p>
   </div>
-</section>
-
-<section id="visuals">
-  <div class="wrap">
-    <h2>See it, step by step</h2>
-    <p class="intro">Synapse draws these animations itself. Pick one and press play.</p>
-    <div class="chips" id="reel-tabs" role="tablist" aria-label="Animation"></div>
-    <figure class="card reel">
-      <div class="frame"><img id="frame" alt="" width="872" height="312" decoding="async"></div>
-      <div class="controls">
-        <button type="button" class="play" id="play" aria-pressed="false" aria-label="Play">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg>
-        </button>
-        <label class="sr" for="scrub">Step</label>
-        <input type="range" id="scrub" min="0" max="12" value="0" step="1">
-        <output id="step" for="scrub"></output>
-      </div>
-      <figcaption id="caption" aria-live="polite"></figcaption>
-    </figure>
-  </div>
-</section>
-
-<section id="features">
-  <div class="wrap">
-    <h2>What’s inside</h2>
-    <ul class="features">
-      <li><h3>Six ways to explain</h3><p>From “like I’m five” to researcher, exam and interview.</p></li>
-      <li><h3>Voice</h3><p>Ask out loud and listen to the answer.</p></li>
-      <li><h3>Whiteboard</h3><p>Write on the board and ask the AI to check it.</p></li>
-      <li><h3>Notes and roadmaps</h3><p>Made for each topic, with steps to tick off.</p></li>
-      <li><h3>Spaced revision</h3><p>Brings topics back for review, a little later each time.</p></li>
-      <li><h3>Your choice of model</h3><p>Groq, NVIDIA or Ollama. If one fails, the next takes over.</p></li>
-    </ul>
-  </div>
-</section>
-
-<section id="run">
-  <div class="wrap">
-    <h2>Run it yourself</h2>
-    <p class="intro">For Windows, with Python, Node and a Groq API key. The <a href="https://github.com/simran-kalkeri/synapse-ai-tutor#readme">README</a> has the other systems and adding the textbooks.</p>
-    <div class="code">
+  <div class="box">
 <pre id="cmd" translate="no">git clone https://github.com/simran-kalkeri/synapse-ai-tutor.git
 cd synapse-ai-tutor
 pip install -r backend/requirements.txt
@@ -144,23 +141,18 @@ cd frontend
 npm install
 cd ..
 .\start-dev.ps1</pre>
-      <button type="button" class="btn" id="copy">Copy</button>
-    </div>
-    <p class="stack">Built with React, FastAPI, FAISS and NetworkX. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/actions/workflows/tests.yml">91 tests</a> run on every code change.</p>
+    <button type="button" class="btn small" id="copy">Copy</button>
   </div>
 </section>
 
 </main>
 
 <footer>
-  <div class="wrap">
-    <p>Built by Team A2 for Gen AI Hackathon 2026. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a></p>
-    <p>Page by Simran Kalkeri</p>
-  </div>
+  <p>Built by Team A2 for Gen AI Hackathon 2026. <a href="https://github.com/simran-kalkeri/synapse-ai-tutor/graphs/contributors">Contributors</a></p>
+  <p>Page by Simran Kalkeri</p>
 </footer>
 
-<script src="assets/data.js?v=23" defer></script>
-<script src="assets/app.js?v=23" defer></script>
-<script type="module" src="assets/graph.js?v=23"></script>
+<script src="assets/data.js?v=17"></script>
+<script type="module" src="assets/app.js?v=39"></script>
 </body>
 </html>
