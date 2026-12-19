@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=14">
+<link rel="stylesheet" href="assets/style.css?v=17">
 <script>
   (function () {
     var t = null;
@@ -21,6 +21,9 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+
+<canvas id="sky" role="img" aria-label="A map of the 83 machine-learning concepts Synapse knows, with lines between related ones"></canvas>
+<div id="sky-labels" aria-hidden="true"></div>
 
 <header class="bar">
   <div class="wrap">
@@ -52,7 +55,7 @@
       </p>
     </div>
     <figure class="map">
-      <canvas id="map" role="img" aria-label="A map of the 83 machine-learning concepts Synapse knows, with lines between related ones"></canvas>
+      <div id="map"></div>
       <figcaption><b id="map-name">83 concepts, 120 links</b><span id="map-note">Point at one to see what it connects to</span></figcaption>
     </figure>
   </div>
@@ -155,7 +158,8 @@ cd ..
   </div>
 </footer>
 
-<script src="assets/data.js?v=14" defer></script>
-<script src="assets/app.js?v=14" defer></script>
+<script src="assets/data.js?v=17" defer></script>
+<script src="assets/app.js?v=17" defer></script>
+<script type="module" src="assets/graph.js?v=17"></script>
 </body>
 </html>

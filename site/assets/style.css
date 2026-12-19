@@ -1,9 +1,9 @@
-/* Synapse project site: one plain page, two themes.
+/* Synapse project site: one plain page over a live concept map, two themes.
    Orange marks something to review, green something solid, blue a link. */
 
 :root {
   color-scheme: dark;
-  --bg: #0a0f24; --band: #0e1530; --card: #141c3f;
+  --bg: #0a0f24; --card: #141c3f;
   --ink: #eef1fb; --ink-2: #b3bcd8;
   --gap: #ff9a62; --ok: #7fe0c4; --line: #9fb4ff;
   --rule: rgba(179, 188, 216, .2);
@@ -13,7 +13,7 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f5f7fc; --band: #eaeef8; --card: #ffffff;
+  --bg: #f5f7fc; --card: #ffffff;
   --ink: #0d1530; --ink-2: #47526f;
   --gap: #b84714; --ok: #0a7a58; --line: #3150c8;
   --rule: rgba(13, 21, 48, .15);
@@ -38,6 +38,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .skip:focus { left: 1rem; top: 1rem; z-index: 9; padding: .5rem 1rem; background: var(--card); }
 .wrap { width: min(100% - 2.5rem, 1160px); margin-inline: auto; }
 
+/* The map fills the window behind everything. The page lets the pointer through
+   to it, except where there is something to read or press. */
+#sky { position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: pan-y; }
+#sky-labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#sky-labels span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: .95rem; font-weight: 600; line-height: 1.2; text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); transition: opacity .35s; }
+#sky-labels .minor { font-size: .84rem; font-weight: 450; color: var(--ink-2); }
+.no-sky #sky, .no-sky .map { display: none; }
+h1, h2, .lede, .intro, .steps, .features, .stack, footer p { text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg), 0 0 18px var(--bg); }
+main, footer { position: relative; pointer-events: none; }
+main .wrap > *, .hero .wrap > div > *, footer .wrap > * { pointer-events: auto; }
+.hero .wrap > div, .map { pointer-events: none !important; }
+
 .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--rule); }
 .bar .wrap { display: flex; align-items: center; gap: 1.5rem; height: 64px; }
 .brand { font-weight: 720; font-size: 1.25rem; letter-spacing: -.02em; color: var(--ink); text-decoration: none; }
@@ -51,25 +63,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-theme="dark"] .i-moon, [data-theme="light"] .i-sun { display: none; }
 
 section { padding: clamp(3.5rem, 7vw, 6rem) 0; scroll-margin-top: 64px; }
-section:nth-of-type(even) { background: var(--band); }
 .intro { margin-top: .9rem; max-width: 38rem; color: var(--ink-2); }
 .card { margin-top: 2rem; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
 
-.hero { padding: clamp(2.5rem, 5vw, 4.5rem) 0; }
+.hero { display: grid; align-items: center; min-height: calc(100svh - 64px); padding: 1.5rem 0; }
 .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
 .lede { margin-top: 1.4rem; font-size: 1.2rem; color: var(--ink-2); max-width: 33rem; }
 .act { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 2rem; }
-.btn { display: inline-flex; align-items: center; gap: .55rem; min-height: 46px; padding: 0 1.2rem; border: 1px solid var(--rule); border-radius: 9px; background: none; color: var(--ink); font-weight: 600; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; gap: .55rem; min-height: 46px; padding: 0 1.2rem; border: 1px solid var(--rule); border-radius: 9px; background: var(--card); color: var(--ink); font-weight: 600; text-decoration: none; }
 .btn:hover { border-color: var(--ink-2); }
 .btn svg { width: 18px; height: 18px; }
 .btn.main { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
-.map { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
-.map canvas { display: block; width: 100%; aspect-ratio: 1.12; touch-action: pan-y; }
-.map figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; padding: .8rem 1.2rem; border-top: 1px solid var(--rule); font-size: .98rem; color: var(--ink-2); }
+.map div { height: min(62svh, 40rem); }
+.map figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; padding: .7rem 1.1rem; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; font-size: .98rem; color: var(--ink-2); }
 .map figcaption b { color: var(--ink); font-weight: 640; }
 
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
-.chips button { min-height: 42px; padding: .3rem .95rem; border: 1px solid var(--rule); border-radius: 9px; background: none; color: var(--ink-2); }
+.chips button { min-height: 42px; padding: .3rem .95rem; border: 1px solid var(--rule); border-radius: 9px; background: var(--card); color: var(--ink-2); }
 .chips button:hover { color: var(--ink); border-color: var(--ink-2); }
 .chips [aria-checked="true"], .chips [aria-selected="true"] { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); font-weight: 600; }
 .chips [aria-checked="true"]:hover, .chips [aria-selected="true"]:hover { color: var(--btn-ink); }
@@ -119,7 +129,7 @@ section:nth-of-type(even) { background: var(--band); }
 .code pre { flex: 1; min-width: 0; overflow-x: auto; font: 400 .95rem/1.8 var(--mono); }
 .stack { margin-top: 1.3rem; color: var(--ink-2); }
 
-footer { border-top: 1px solid var(--rule); padding: 1.8rem 0; color: var(--ink-2); font-size: .98rem; }
+footer { background: var(--bg); border-top: 1px solid var(--rule); padding: 1.8rem 0; color: var(--ink-2); font-size: .98rem; }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 2rem; }
 
 @media (max-width: 900px) {
