@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Synapse: an AI tutor that checks first</title>
 <meta name="description" content="Synapse is an AI tutor for ten machine-learning topics. Fifteen questions find what you're missing, then every answer is written for your level from real textbooks.">
-<meta name="theme-color" content="#0a0f24">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f3bd45">
+<link rel="icon" href="assets/favicon.svg?v=23" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=17">
+<link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,500..700;1,500..700&family=Schibsted+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css?v=23">
 <script>
   (function () {
     var t = null;
     try { t = localStorage.getItem("synapse-theme"); } catch (e) {}
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
   })();
 </script>
@@ -158,8 +159,8 @@ cd ..
   </div>
 </footer>
 
-<script src="assets/data.js?v=17" defer></script>
-<script src="assets/app.js?v=17" defer></script>
-<script type="module" src="assets/graph.js?v=17"></script>
+<script src="assets/data.js?v=23" defer></script>
+<script src="assets/app.js?v=23" defer></script>
+<script type="module" src="assets/graph.js?v=23"></script>
 </body>
 </html>

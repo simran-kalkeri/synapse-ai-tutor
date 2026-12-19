@@ -14,7 +14,7 @@
   function syncTheme() {
     const light = root.dataset.theme === 'light';
     $('theme').setAttribute('aria-label', light ? 'Switch to dark theme' : 'Switch to light theme');
-    document.querySelector('meta[name="theme-color"]').content = light ? '#f5f7fc' : '#0a0f24';
+    document.querySelector('meta[name="theme-color"]').content = light ? '#f3bd45' : '#0c0612';
   }
   $('theme').addEventListener('click', () => {
     root.dataset.theme = root.dataset.theme === 'light' ? 'dark' : 'light';
